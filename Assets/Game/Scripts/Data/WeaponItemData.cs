@@ -36,6 +36,7 @@ public class WeaponItemRow : NamedData
 {
     public string pack;
     public string category;
+    public int grade;
     public string proficiencyType;
     public int proficiencyOverride;
     public string syntyPrefab;
@@ -45,11 +46,25 @@ public class WeaponItemRow : NamedData
     public int gridH;
     public string itemType;
     public float weight;
+    public float price;
     public int renderVertical;
+    public string description;
+
+    public float attack;
+    public float defense;
+    public float armorPenetration;
+    public float cutChance;
+    public float bluntChance;
+    public float weaponLength;
+    public float meleeEngageRange;
+
+    public string specialAffixId;
+    public string specialAffixName;
+    public string specialAffixDescription;
 
     public WeaponPack GetPack()
     {
-        return System.Enum.TryParse(pack, true, out WeaponPack parsed) ? parsed : WeaponPack.Hero;
+        return System.Enum.TryParse(pack, true, out WeaponPack parsed) ? parsed : WeaponPack.Other;
     }
 
     public WeaponCategory GetCategory()
@@ -57,6 +72,13 @@ public class WeaponItemRow : NamedData
         return WeaponClassifier.TryParseCategory(category, out var parsed)
             ? parsed
             : WeaponCategory.Sword;
+    }
+
+    public WeaponGrade GetGrade()
+    {
+        if (grade >= 1 && grade <= 4)
+            return (WeaponGrade)grade;
+        return WeaponGrade.Common;
     }
 
     public WeaponProficiencyType GetProficiencyType()

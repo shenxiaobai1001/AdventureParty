@@ -552,11 +552,23 @@ namespace UInventoryGrid
             if (hero && hero.weaponVisual)
                 return hero.weaponVisual;
 
-            var entity = Object.FindFirstObjectByType<PlayerHeroEntity>();
-            if (entity && entity.weaponVisual)
-                return entity.weaponVisual;
+            if (PlayerController.Selected)
+            {
+                var selectedVisual = PlayerController.Selected.GetComponent<HeroWeaponVisual>();
+                if (selectedVisual)
+                    return selectedVisual;
+            }
 
-            return Object.FindFirstObjectByType<HeroWeaponVisual>();
+            foreach (var entity in Object.FindObjectsByType<PlayerHeroEntity>(FindObjectsSortMode.None))
+            {
+                if (!entity || !entity.weaponVisual)
+                    continue;
+                if (GameTags.IsHostileOrNpc(entity.gameObject))
+                    continue;
+                return entity.weaponVisual;
+            }
+
+            return null;
         }
 
         void TryOpenLegacyItemPanel(Item item, PointerEventData eventData)

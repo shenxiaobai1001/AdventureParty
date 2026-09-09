@@ -22,8 +22,8 @@ public static class CombatTestSetupMenus
         var src = Selection.activeGameObject;
         if (!src || !src.GetComponent<PlayerHeroEntity>())
         {
-            // Fall back to first PlayerHeroEntity in open scenes.
-            src = Object.FindFirstObjectByType<PlayerHeroEntity>()?.gameObject;
+            // Fall back to first Teammate hero (never an NPC).
+            src = FindPreferredSourceHero();
         }
 
         if (!src)
@@ -37,6 +37,9 @@ public static class CombatTestSetupMenus
         clone.tag = GameTags.Npc;
         Undo.RegisterCreatedObjectUndo(clone, "Duplicate Hero As NPC");
 
+        StripPlayerControlFromNpc(clone);
+        PrepareNpcCombatSim(clone);
+
         var offset = src.transform.position + src.transform.right * 2f;
         clone.transform.position = offset;
         clone.transform.rotation = src.transform.rotation;
@@ -49,9 +52,145 @@ public static class CombatTestSetupMenus
             EditorUtility.SetDirty(src);
         }
 
-        Selection.activeGameObject = clone;
+        // Keep editor + play focus on the real hero, not the clone.
+        Selection.activeGameObject = src;
         EditorSceneManager.MarkSceneDirty(clone.scene);
-        Debug.Log($"[CombatTest] Duplicated '{src.name}' → '{clone.name}' tagged NPC at {offset}");
+        Debug.Log($"[CombatTest] Duplicated '{src.name}' → '{clone.name}' (NPC + CombatSim RandomLoop). Select stays on hero.");
+    }
+
+    [MenuItem("Game/Combat/Strip Player Control From Selected NPC")]
+    public static void StripPlayerControlFromSelectedNpc()
+    {
+        var go = Selection.activeGameObject;
+        if (!go)
+        {
+            EditorUtility.DisplayDialog("Strip NPC Control", "请先选中 NPC。", "OK");
+            return;
+        }
+
+        if (!GameTags.IsHostileOrNpc(go))
+            go.tag = GameTags.Npc;
+
+        StripPlayerControlFromNpc(go);
+        PrepareNpcCombatSim(go);
+        EditorUtility.SetDirty(go);
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log($"[CombatTest] Stripped player control + prepared combat sim on '{go.name}' (tag={go.tag}).");
+    }
+
+    static GameObject FindPreferredSourceHero()
+    {
+        foreach (var hero in Object.FindObjectsByType<PlayerHeroEntity>(FindObjectsSortMode.None))
+        {
+            if (!hero || GameTags.IsHostileOrNpc(hero.gameObject))
+                continue;
+            return hero.gameObject;
+        }
+
+        return Object.FindFirstObjectByType<PlayerHeroEntity>()?.gameObject;
+    }
+
+    /// <summary>
+    /// Clone keeps combat visuals/health, but must not steal camera, selection, or equip.
+    /// </summary>
+    static void StripPlayerControlFromNpc(GameObject clone)
+    {
+        foreach (var brain in clone.GetComponents<CombatBrain>())
+            Undo.DestroyObjectImmediate(brain);
+
+        foreach (var pc in clone.GetComponents<PlayerController>())
+            Undo.DestroyObjectImmediate(pc);
+
+        foreach (var pickup in clone.GetComponents<EquipmentPickupInteractor>())
+            Undo.DestroyObjectImmediate(pickup);
+
+        // Numpad off — NPC still needs CombatMovePlayer to play telegraph attack clips.
+        var moves = clone.GetComponent<CombatMovePlayer>();
+        if (!moves)
+            moves = Undo.AddComponent<CombatMovePlayer>(clone);
+        moves.enableNumpadDebug = false;
+        moves.requireCombatStance = true;
+    }
+
+    /// <summary>
+    /// NPC "还手" today = CombatSimOpponent telegraphs + attack anim; also wire Hit event receivers.
+    /// </summary>
+    static void PrepareNpcCombatSim(GameObject npc)
+    {
+        if (!npc.GetComponent<CombatHealth>())
+            Undo.AddComponent<CombatHealth>(npc);
+
+        // Never leave CombatSim on the player hero.
+        if (GameTags.IsTeammate(npc))
+        {
+            Debug.LogWarning($"[CombatTest] '{npc.name}' 是 Teammate，跳过挂 CombatSimOpponent。");
+            return;
+        }
+
+        var sim = npc.GetComponent<CombatSimOpponent>();
+        if (!sim)
+            sim = Undo.AddComponent<CombatSimOpponent>(npc);
+
+        // RandomLoop: keep firing attack telegraphs so the player Brain defends/dodges/counters.
+        sim.sessionMode = CombatSimOpponent.SessionMode.RandomLoop;
+        sim.autoStartOnPlayerEngage = true;
+        sim.strength = CombatSimStrength.Normal;
+        sim.debugLog = true;
+
+        var moves = npc.GetComponent<CombatMovePlayer>();
+        if (!moves)
+            moves = Undo.AddComponent<CombatMovePlayer>(npc);
+        moves.enableNumpadDebug = false;
+        moves.requireCombatStance = true;
+
+        if (!npc.GetComponent<HeroCombatProficiency>())
+            Undo.AddComponent<HeroCombatProficiency>(npc);
+
+        foreach (var anim in npc.GetComponentsInChildren<Animator>(true))
+        {
+            if (!anim)
+                continue;
+            var host = anim.gameObject;
+            if (!host.GetComponent<WarriorAnimEventBridge>())
+                Undo.AddComponent<WarriorAnimEventBridge>(host);
+            if (!host.GetComponent<RpgAnimatorEvents>())
+                Undo.AddComponent<RpgAnimatorEvents>(host);
+        }
+
+        EditorUtility.SetDirty(sim);
+    }
+
+    [MenuItem("Game/Combat/Fix: Move CombatSim Off Teammates Onto Selected NPC")]
+    public static void FixMisplacedCombatSim()
+    {
+        var npc = Selection.activeGameObject;
+        if (!npc || !GameTags.IsHostileOrNpc(npc))
+        {
+            EditorUtility.DisplayDialog(
+                "Fix CombatSim",
+                "请先在 Hierarchy 选中 Tag=NPC 的对象（例如 PlayerHeroEntity_NPC）。\n" +
+                "本菜单会：去掉所有 Teammate 上的 CombatSimOpponent，并挂到该 NPC。",
+                "OK");
+            return;
+        }
+
+        var removed = 0;
+        foreach (var hero in Object.FindObjectsByType<PlayerHeroEntity>(FindObjectsSortMode.None))
+        {
+            if (!hero || !GameTags.IsTeammate(hero.gameObject))
+                continue;
+            var bad = hero.GetComponent<CombatSimOpponent>();
+            if (!bad)
+                continue;
+            Undo.DestroyObjectImmediate(bad);
+            removed++;
+        }
+
+        StripPlayerControlFromNpc(npc);
+        PrepareNpcCombatSim(npc);
+        EditorUtility.SetDirty(npc);
+        EditorSceneManager.MarkSceneDirty(npc.scene);
+        Debug.Log($"[CombatTest] Removed CombatSim from {removed} teammate(s); prepared '{npc.name}'.");
     }
 
     [MenuItem("Game/Combat/Ensure PlayerHero Is Teammate Tag")]

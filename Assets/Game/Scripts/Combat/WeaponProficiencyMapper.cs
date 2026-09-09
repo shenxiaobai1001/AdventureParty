@@ -7,11 +7,15 @@ public static class WeaponProficiencyMapper
 {
     public static WeaponProficiencyType GetProficiencyType(WeaponCategory category)
     {
-        if (category == WeaponCategory.ObsoleteDagger)
-            return WeaponProficiencyType.Sword;
-
-        // Inventory categories share integer identity with proficiency lines 0–13.
-        return (WeaponProficiencyType)(int)category;
+        switch (category)
+        {
+            case WeaponCategory.Martial:
+                return WeaponProficiencyType.MartialArts;
+            case WeaponCategory.Misc:
+                return WeaponProficiencyType.Throwing;
+            default:
+                return (WeaponProficiencyType)(int)category;
+        }
     }
 
     public static WeaponProficiencyType GetProficiencyType(SyntyWeaponItemData weapon)
@@ -32,7 +36,6 @@ public static class WeaponProficiencyMapper
             case WeaponCategory.Shield:
                 return WeaponHandRule.LeftOnly;
             case WeaponCategory.Bow:
-                // Archer anim: left holds the bow, right pulls the string.
                 return WeaponHandRule.LeftTwoHand;
             case WeaponCategory.Staff:
                 return WeaponHandRule.RightLocksLeft;
@@ -56,22 +59,27 @@ public static class WeaponProficiencyMapper
             || rule == WeaponHandRule.LeftTwoHand;
     }
 
-    /// <summary>Primary grip is the left hand (bow).</summary>
     public static bool IsLeftHandPrimary(WeaponCategory category)
         => GetHandRule(category) == WeaponHandRule.LeftTwoHand;
 
+    /// <summary>Edged one-hand blades — dual → DualBlades (Ninja) stance.</summary>
     public static bool IsEdged(WeaponCategory category)
     {
-        return category == WeaponCategory.Sword || category == WeaponCategory.ObsoleteDagger;
+        return category == WeaponCategory.Sword || category == WeaponCategory.Dagger;
     }
 
     public static bool IsOneHandMelee(WeaponCategory category)
     {
         return category == WeaponCategory.Sword
+            || category == WeaponCategory.Dagger
             || category == WeaponCategory.Hammer
             || category == WeaponCategory.Axe
-            || category == WeaponCategory.ObsoleteDagger;
+            || category == WeaponCategory.Martial
+            || category == WeaponCategory.Misc;
     }
+
+    public static bool IsMartialWeapon(WeaponCategory category)
+        => category == WeaponCategory.Martial;
 
     public static bool CanEquipToHand(WeaponCategory category, WeaponHand hand)
     {
@@ -88,10 +96,6 @@ public static class WeaponProficiencyMapper
         }
     }
 
-    /// <summary>
-    /// Returns false with a reason if equipping would conflict with current hands.
-    /// Caller must unequip first — never auto-strip.
-    /// </summary>
     public static bool CanEquip(
         SyntyWeaponItemData weapon,
         WeaponHand hand,

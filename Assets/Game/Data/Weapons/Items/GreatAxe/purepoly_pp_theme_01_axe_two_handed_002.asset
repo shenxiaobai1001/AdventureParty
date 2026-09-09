@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f496489e41cd464895bf77d42dbdecf, type: 3}
+  m_Name: purepoly_pp_theme_01_axe_two_handed_002
+  m_EditorClassIdentifier: 
+  itemName: PurePoly_PP_Theme_01_Axe_Two_Handed_002
+  description: PurePoly_PP_Theme_01_Axe_Two_Handed_002
+  price: 0
+  weight: 7
+  itemType: 1
+  size:
+    width: 10
+    height: 2
+  icon: {fileID: 0}
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0}
+  normalIconColor: {r: 1, g: 1, b: 1, a: 1}
+  hiddenIconColor: {r: 0, g: 0, b: 0, a: 1}
+  stackable: 0
+  maxStack: 1
+  searchTime: 5
+  weaponItemId: 10088
+  pack: 8
+  category: 5
+  grade: 3
+  proficiencyType: 5
+  proficiencyOverride: 0
+  syntyPrefabPath: Assets/Synty/PurePoly/Free Fantasy RPG Weapons/Prefabs/PP_Theme_01_Axe_Two_Handed_002.prefab
+  syntySourcePrefab: {fileID: 8047764633477264512, guid: a250c778e48c73742ae531b8c9a9bd17, type: 3}
+  worldPickupPrefab: {fileID: 5980879876892028534, guid: 0d52eb9f9118a964ba2a0df0df19ff85, type: 3}
+  renderVertical: 0
+  iconFileName: purepoly_pp_theme_01_axe_two_handed_002.png
+  attack: 0
+  defense: 0
+  armorPenetration: 0
+  cutChance: 0
+  bluntChance: 0
+  weaponLength: 1.914
+  specialAffixId: 
+  specialAffixName: 
+  specialAffixDescription: 
+  overrideMeleeSweep: 0
+  meleeSweepLocalRoot: {x: 0, y: 0, z: 0}
+  meleeSweepLocalTip: {x: 0, y: 0, z: 0.75}
+  meleeSweepRadius: 0.08
+  meleeEngageRangeOverride: 2.477
+  useOffHandGripIk: 1
+  overrideOffHandGrip: 0
+  offHandGripLocalPos: {x: 0, y: 0, z: 0.2}
+  offHandGripLocalEuler: {x: 0, y: 0, z: 0}

@@ -6,7 +6,8 @@
 |------|------|
 | `CombatSimOpponent` | 挂 NPC；玩家右键攻击后开局；**不移动**；按弱/一般/强发攻击信号 |
 | `CombatSimAttackSignal` | 含伤害、攻方属性快照、前摇/反应窗 |
-| `CombatBrain` | 玩家侧决策：**有信号→防御/闪避，无信号→进攻**；可作日后 NPC 模板 |
+| `CombatBrain` | 属性决策：察觉→防/闪→灵巧摆姿→碾压/完美防；进攻欲望+连段 |
+| `CombatDecisionMath` | §5 公式：notice / timing / crush / perfect / crit / offense |
 | `CombatSimXp` | 攻/防/闪成功与失败涨武艺与体质/战斗属性 |
 
 ### 用法
@@ -26,9 +27,9 @@
 
 ### A. 决策层（CombatBrain 深化）
 
-1. **意图对抗**：双方同时报进攻/防御/闪避，用 Offense/Defense/Awareness 做成功率，而不是只对「对方已发出的信号」反应  
-2. **连招窗口**：灵巧决定同一意图内打几下（文档伪回合动作层）  
-3. **收招惩罚 / 抓 whiff**：对方攻击落空后的反击权重（`punishWhiff`）  
+1. ~~意图对抗基础~~：**已接**察觉 / 防闪选择 / 灵巧时机 / 进攻欲望 / 碾压与完美防（`CombatDecisionMath`）
+2. **双方同时报意图**（进攻对进攻的抢攻窗）仍可再加深
+3. **收招惩罚 / 抓 whiff** 权重
 4. **手动优先**：玩家键位覆盖 AI（已有开关，需接到 UI/默认键）
 
 ### B. 执行层（CombatMotor，建议新建）
@@ -60,11 +61,8 @@
 
 ### F. 武器动作完善（你提到的并行线）
 
-与 AI 独立，但影响 Brain 手感：
-
-- 各武艺 attack_1/2/3、block、dodge、hit react 槽位验收  
-- 扫掠 tip/root 按武器 override  
-- Hit 事件覆盖率补齐
+- ~~各武艺 attack/block/dodge 肉眼验收~~：**近战已验收**（2026-07-30）
+- **远程**另开专题；**数值/相克/扫掠微调**等完整装备+道具体系后再做（见 `DevHandoff.md` §3.1）
 
 ---
 

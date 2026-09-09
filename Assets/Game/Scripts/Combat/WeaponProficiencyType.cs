@@ -1,7 +1,6 @@
 /// <summary>
-/// Weapon proficiency lines. Equippable lines match <see cref="WeaponCategory"/>.
-/// MartialArts and Throwing are stance/proficiency-only (no inventory folder).
-/// Short blades share <see cref="Sword"/> — there is no separate dagger art.
+/// Weapon proficiency lines. Equippable lines match <see cref="WeaponCategory"/> ids
+/// except Misc (inventory) and Throwing (stance-only).
 /// </summary>
 public enum WeaponProficiencyType
 {
@@ -11,8 +10,7 @@ public enum WeaponProficiencyType
     GreatHammer = 3,
     Axe = 4,
     GreatAxe = 5,
-    /// <summary>Reserved (legacy). Maps to Sword.</summary>
-    ObsoleteDagger = 6,
+    Dagger = 6,
     Spear = 7,
     Staff = 8,
     Shield = 9,

@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f496489e41cd464895bf77d42dbdecf, type: 3}
+  m_Name: darkfantasy_sm_wep_sword_03
+  m_EditorClassIdentifier: 
+  itemName: DarkFantasy_SM_Wep_Sword_03
+  description: DarkFantasy_SM_Wep_Sword_03
+  price: 0
+  weight: 3
+  itemType: 1
+  size:
+    width: 6
+    height: 2
+  icon: {fileID: 0}
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0}
+  normalIconColor: {r: 1, g: 1, b: 1, a: 1}
+  hiddenIconColor: {r: 0, g: 0, b: 0, a: 1}
+  stackable: 0
+  maxStack: 1
+  searchTime: 5
+  weaponItemId: 10391
+  pack: 3
+  category: 0
+  grade: 3
+  proficiencyType: 0
+  proficiencyOverride: 0
+  syntyPrefabPath: Assets/Synty/PolygonDarkFantasy/Prefabs/Weapons/SM_Wep_Sword_03.prefab
+  syntySourcePrefab: {fileID: 8011566013882336049, guid: 2d1b288c4815e28498d754a794475903, type: 3}
+  worldPickupPrefab: {fileID: 3289225858274127380, guid: fd170ae4deb6c924ebd44b02333807eb, type: 3}
+  renderVertical: 0
+  iconFileName: darkfantasy_sm_wep_sword_03.png
+  attack: 0
+  defense: 0
+  armorPenetration: 0
+  cutChance: 0
+  bluntChance: 0
+  weaponLength: 1.06
+  specialAffixId: 
+  specialAffixName: 
+  specialAffixDescription: 
+  overrideMeleeSweep: 0
+  meleeSweepLocalRoot: {x: 0, y: 0, z: 0}
+  meleeSweepLocalTip: {x: 0, y: 0, z: 0.75}
+  meleeSweepRadius: 0.08
+  meleeEngageRangeOverride: 1.751
+  useOffHandGripIk: 1
+  overrideOffHandGrip: 0
+  offHandGripLocalPos: {x: 0, y: 0, z: 0.2}
+  offHandGripLocalEuler: {x: 0, y: 0, z: 0}

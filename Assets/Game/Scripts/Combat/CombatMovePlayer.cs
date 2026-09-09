@@ -9,7 +9,7 @@ public class CombatMovePlayer : MonoBehaviour
 {
     [Header("Debug")]
     public bool enableNumpadDebug = true;
-    public bool debugLog = true;
+    public bool debugLog = false;
     [Tooltip("Attacks require E-drawn combat stance (recommended).")]
     public bool requireCombatStance = true;
     public float comboStepDelay = 0.45f;
@@ -24,8 +24,18 @@ public class CombatMovePlayer : MonoBehaviour
     bool _blockingHeld;
     int _attackComboIndex;
     float _attackComboResetAt;
-    public float attackComboWindow = 1.2f;
+    public float attackComboWindow = 2.6f;
     bool _useRpgController = true;
+    float _lastAnimSpeed = 1f;
+
+    /// <summary>Next light-attack step index (0..2).</summary>
+    public int AttackComboIndex => _attackComboIndex;
+
+    /// <summary>True while a multi-hit light chain can still continue.</summary>
+    public bool IsComboWindowOpen => _attackComboIndex > 0 && Time.time <= _attackComboResetAt;
+
+    /// <summary>Playback speed applied to the last combat action.</summary>
+    public float LastAnimSpeed => _lastAnimSpeed;
 
     void Awake()
     {
@@ -85,12 +95,21 @@ public class CombatMovePlayer : MonoBehaviour
         if (_attackComboIndex < 0 || _attackComboIndex > 2)
             _attackComboIndex = 0;
 
+        var endurance = GetComponent<CombatEndurance>();
+        if (endurance && !endurance.CanAfford(CombatEndurance.ActionKind.LightAttack))
+        {
+            Log("Endurance too low for light attack.");
+            return false;
+        }
+
         var slot = _attackComboIndex == 0 ? "melee.attack_1"
             : _attackComboIndex == 1 ? "melee.attack_2"
             : "melee.attack_3";
 
         if (!Play(slot))
             return false;
+
+        endurance?.Spend(CombatEndurance.ActionKind.LightAttack);
 
         _attackComboIndex = (_attackComboIndex + 1) % 3;
         _attackComboResetAt = Time.time + attackComboWindow;
@@ -100,6 +119,129 @@ public class CombatMovePlayer : MonoBehaviour
     public void ResetAttackCombo()
     {
         _attackComboIndex = 0;
+    }
+
+    /// <summary>
+    /// Mid-range close: prefer dash/move-attack; if stance has no dash clip (e.g. 1H), forward roll.
+    /// </summary>
+    /// <param name="usedForwardRoll">True when rolled instead of dash-attack.</param>
+    /// <param name="gapToClose">Meters to slide forward; &lt;=0 uses a small default.</param>
+    public bool PlayDashAttack(out bool usedForwardRoll, float gapToClose = -1f)
+    {
+        usedForwardRoll = false;
+        ResetAttackCombo();
+        var gap = gapToClose > 0.05f ? gapToClose : 1.0f;
+
+        if (HasPlayableSlot("melee.dash_attack"))
+        {
+            var endurance = GetComponent<CombatEndurance>();
+            if (endurance && !endurance.CanAfford(CombatEndurance.ActionKind.DashAttack))
+            {
+                Log("Endurance too low for dash attack.");
+                return false;
+            }
+
+            if (Play("melee.dash_attack"))
+            {
+                endurance?.Spend(CombatEndurance.ActionKind.DashAttack);
+                EnsureMotor().CloseGapForward(gap, CombatMotor.DashKind.Dodge);
+                return true;
+            }
+        }
+
+        // No MoveAttack for this stance (OneHandSingle etc.) → forward roll to close.
+        if (!HasPlayableSlot("melee.roll.forward"))
+        {
+            Log("No dash attack or forward roll for current stance.");
+            return false;
+        }
+
+        var enduro = GetComponent<CombatEndurance>();
+        if (enduro && !enduro.CanAfford(CombatEndurance.ActionKind.Roll))
+        {
+            Log("Endurance too low for forward roll.");
+            return false;
+        }
+
+        if (!Play("melee.roll.forward"))
+            return false;
+
+        enduro?.Spend(CombatEndurance.ActionKind.Roll);
+        usedForwardRoll = true;
+        EnsureMotor().CloseGapForward(Mathf.Max(gap, 1.4f), CombatMotor.DashKind.Roll);
+        return true;
+    }
+
+    /// <summary>Legacy wrapper.</summary>
+    public bool PlayDashAttack() => PlayDashAttack(out _);
+
+    public bool HasPlayableSlot(string slotId)
+    {
+        if (string.IsNullOrEmpty(slotId) || !weaponVisual)
+            return false;
+
+        if (!CombatMoveSlotConfigData.Instance.TryResolve(weaponVisual.CurrentLoadout, slotId, out var row))
+            return false;
+
+        return row != null && !row.IsDisabled() && !row.IsUiOnly();
+    }
+
+    /// <summary>Block shudder when a hit lands on a successful guard (Knight@Block-HitReact etc.).</summary>
+    public bool PlayBlockHitReact()
+    {
+        if (!animator)
+            return false;
+
+        EnsureAnimatorReady();
+        player?.CancelMovement();
+
+        if (weaponVisual)
+        {
+            var loadout = weaponVisual.CurrentLoadout;
+            _useRpgController = CombatAnimBinding.EnsureForLoadout(
+                animator,
+                loadout,
+                drawn: stance && stance.CurrentStance == PlayerStanceController.StanceMode.Combat);
+        }
+
+        animator.applyRootMotion = false;
+
+        // ApplyDrawn clears Blocking — re-assert after binding so HitReact uses block branch.
+        if (_useRpgController)
+            animator.SetBool(RpgAnimParams.Blocking, true);
+        else
+            animator.SetBool(WarriorAnimParams.Blocking, true);
+        _blockingHeld = true;
+
+        if (weaponVisual
+            && CombatMoveSlotConfigData.Instance.TryResolve(weaponVisual.CurrentLoadout, "react.block_hit", out var row)
+            && !row.IsDisabled())
+        {
+            var cmd = CombatMoveClipMapper.FromSlotHint("react.block_hit", row.animAsset);
+            if (!cmd.ok && !string.IsNullOrEmpty(row.animAsset))
+                cmd = CombatMoveClipMapper.FromClipName(row.animAsset);
+            if (cmd.ok)
+            {
+                var ok = ExecuteCommand(cmd);
+                // Keep guard up through the shudder.
+                if (_useRpgController)
+                    animator.SetBool(RpgAnimParams.Blocking, true);
+                else
+                    animator.SetBool(WarriorAnimParams.Blocking, true);
+                _blockingHeld = true;
+                return ok;
+            }
+        }
+
+        // Direct fallback if slot resolve fails.
+        ApplySpeedFor(CombatAnimSpeed.ActionKind.Defend);
+        if (_useRpgController)
+            RpgAnimParams.FireActionTrigger(animator, RpgAnimParams.TriggerGetHit, RpgAnimParams.HitForward1);
+        else
+            WarriorAnimParams.FireTrigger(animator, WarriorAnimParams.LightHitTrigger, 1);
+
+        Log("BlockHitReact fallback");
+        return true;
     }
 
     /// <summary>
@@ -134,6 +276,7 @@ public class CombatMovePlayer : MonoBehaviour
         }
 
         // Fallback raw get-hit.
+        ApplySpeedFor(CombatAnimSpeed.ActionKind.HitReact);
         if (_useRpgController)
             RpgAnimParams.FireActionTrigger(animator, RpgAnimParams.TriggerGetHit, 1);
         else
@@ -221,6 +364,7 @@ public class CombatMovePlayer : MonoBehaviour
     {
         ResetAttackCombo();
         EnsureAnimatorReady();
+        ApplySpeedFor(CombatAnimSpeed.ActionKind.Defend);
         if (_useRpgController)
             RpgAnimParams.StartBlock(animator);
         else
@@ -306,6 +450,8 @@ public class CombatMovePlayer : MonoBehaviour
         if (!animator)
             return false;
 
+        ApplySpeedFor(CombatAnimSpeed.KindFromPlayback(cmd.kind));
+
         if (!_useRpgController)
             return ExecuteWarriorCommand(cmd);
 
@@ -345,8 +491,8 @@ public class CombatMovePlayer : MonoBehaviour
 
             case CombatMovePlaybackKind.BlockHit:
                 animator.SetBool(RpgAnimParams.Blocking, true);
-                RpgAnimParams.FireActionTrigger(animator, RpgAnimParams.TriggerGetHit, Mathf.Max(1, cmd.action));
                 _blockingHeld = true;
+                RpgAnimParams.FireActionTrigger(animator, RpgAnimParams.TriggerGetHit, Mathf.Max(1, cmd.action));
                 break;
 
             case CombatMovePlaybackKind.BlockBreak:
@@ -357,10 +503,12 @@ public class CombatMovePlayer : MonoBehaviour
 
             case CombatMovePlaybackKind.Dodge:
                 RpgAnimParams.FireActionTrigger(animator, RpgAnimParams.TriggerDodge, Mathf.Max(1, cmd.action));
+                EnsureMotor().PlayDodgeFromCommand(cmd);
                 break;
 
             case CombatMovePlaybackKind.Roll:
                 RpgAnimParams.FireActionTrigger(animator, RpgAnimParams.TriggerRoll, Mathf.Max(1, cmd.action));
+                EnsureMotor().PlayRollFromCommand(cmd);
                 break;
 
             case CombatMovePlaybackKind.GetHit:
@@ -417,9 +565,10 @@ public class CombatMovePlayer : MonoBehaviour
                 return true;
 
             case CombatMovePlaybackKind.BlockHit:
+                // Hold block so Warrior transitions into Block-HitReact (not open GetHit).
                 animator.SetBool(WarriorAnimParams.Blocking, true);
-                WarriorAnimParams.FireTrigger(animator, WarriorAnimParams.LightHitTrigger, Mathf.Max(1, cmd.action));
                 _blockingHeld = true;
+                WarriorAnimParams.FireTrigger(animator, WarriorAnimParams.LightHitTrigger, Mathf.Max(1, cmd.action));
                 break;
 
             case CombatMovePlaybackKind.BlockBreak:
@@ -430,10 +579,12 @@ public class CombatMovePlayer : MonoBehaviour
 
             case CombatMovePlaybackKind.Dodge:
                 WarriorAnimParams.FireTrigger(animator, WarriorAnimParams.DashTrigger, MapRpgDodgeToWarriorDash(cmd));
+                EnsureMotor().PlayDodgeFromCommand(cmd);
                 break;
 
             case CombatMovePlaybackKind.Roll:
                 WarriorAnimParams.FireTrigger(animator, WarriorAnimParams.RollTrigger, MapRpgDodgeToWarriorDash(cmd));
+                EnsureMotor().PlayRollFromCommand(cmd);
                 break;
 
             case CombatMovePlaybackKind.GetHit:
@@ -452,6 +603,24 @@ public class CombatMovePlayer : MonoBehaviour
         Log($"Play Warrior {cmd.kind} action={cmd.action} src={cmd.source}");
         return true;
     }
+
+    CombatMotor EnsureMotor()
+    {
+        var motor = GetComponent<CombatMotor>();
+        if (!motor)
+            motor = gameObject.AddComponent<CombatMotor>();
+        return motor;
+    }
+
+    void ApplySpeedFor(CombatAnimSpeed.ActionKind kind)
+    {
+        _lastAnimSpeed = CombatAnimSpeed.ForAction(gameObject, kind);
+        CombatAnimSpeed.Apply(animator, _lastAnimSpeed);
+    }
+
+    /// <summary>How long until defend/dodge gate is active, given last applied speed.</summary>
+    public float PoseReadyDelayFor(CombatAnimSpeed.ActionKind kind)
+        => CombatAnimSpeed.PoseReadyDelay(kind, _lastAnimSpeed > 0.1f ? _lastAnimSpeed : CombatAnimSpeed.ForAction(gameObject, kind));
 
     static int MapRpgDodgeToWarriorDash(CombatMovePlaybackCommand cmd)
     {

@@ -251,6 +251,10 @@ public class UIFloatOperationPanel : MonoBehaviour
         transform.SetAsLastSibling();
         PositionNearMouse();
 
+        var main = UIMainControlPanel.FindInstance();
+        if (main)
+            main.InspectCombatant(target.gameObject);
+
         Debug.Log($"[UIFloatOperation] Open on '{target.name}' teammate={isTeammate} atkBtn={(attackButton ? attackButton.name : "null")}");
     }
 

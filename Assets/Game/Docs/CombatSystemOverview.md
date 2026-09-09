@@ -3,19 +3,19 @@
 > 本文档是 AdventureParty 战斗相关设计与落地的**唯一索引**。  
 > 改规则先改本文档 + CSV，再改代码。聊天结论以本文档为准。
 
-**最后更新：** 2026-07-25  
-**状态：** 武器=武艺数据层已定稿；Warrior/RPG Controller 可切换（Editor AssetDatabase）。**近战扫掠出伤 + 受击 + 战斗模拟（CombatSim/CombatBrain）+ XP 已接。** 移动 AI / 完整伪回合意图对抗 / 力量碾压尚未做。细节见 `DevHandoff.md`、`CombatSimAndBrainGaps.md`。
+**最后更新：** 2026-09-09  
+**状态：** 武器=武艺数据层含 **Dagger / Martial / Misc** 与等级字段；Content→CSV 管线已通（见 `WeaponPipeline.md`）。近战扫掠 + CombatSim/Brain + XP 已接。装备/道具面板与武器数值填表未完。细节见 `DevHandoff.md`。
 
 ---
 
 ## 1. 四层模型
 
-| 层       | 中文                | 代码                      | 职责                  | 不负责    |
-| ------- | ----------------- | ----------------------- | ------------------- | ------ |
-| ① 体质属性  | 力量 / 韧性 / 灵巧 / 精准 | `BodyAttributeType`     | 底子：负重、血量、攻速、要害等基础数值 | 临场决策   |
-| ② 武器·武艺 | 剑/巨剑/锤…投掷（与武器类型同一套） | `WeaponProficiencyType` | 持该武器战斗涨对应熟练度；伤害/损耗 | “聪明地打” |
-| ③ 战斗属性  | 攻击 / 防御 / 感知      | `FightAttributeType`    | 临场大脑：欲望、成功率、反应与战术选择 | 纸面数值底子 |
-| ④ 风格    | （后做）              | TBD                     | 多样化：涌现 + 玩家选定 + 可进化 | —      |
+| 层       | 中文                  | 代码                      | 职责                  | 不负责    |
+| ------- | ------------------- | ----------------------- | ------------------- | ------ |
+| ① 体质属性  | 力量 / 韧性 / 灵巧 / 精准   | `BodyAttributeType`     | 底子：负重、血量、攻速、要害等基础数值 | 临场决策   |
+| ② 武器·武艺 | 剑/巨剑/锤…投掷（与武器类型同一套） | `WeaponProficiencyType` | 持该武器战斗涨对应熟练度；伤害/损耗  | “聪明地打” |
+| ③ 战斗属性  | 攻击 / 防御 / 感知        | `FightAttributeType`    | 临场大脑：欲望、成功率、反应与战术选择 | 纸面数值底子 |
+| ④ 风格    | （后做）                | TBD                     | 多样化：涌现 + 玩家选定 + 可进化 | —      |
 
 **一句话：**  
 体质 + 武艺 = 学院派的纸面水平；战斗属性 = 江湖生死里练出的临场；风格 = 打法个性。
@@ -34,11 +34,12 @@
 | 韧性     | `BodyAttributeType.Toughness`       | `Tough`                                  | Defense          |
 | 灵巧     | `BodyAttributeType.Agility`         | `Flexible`                               | —                |
 | 精准     | `BodyAttributeType.Precision`       | `Accurate`                               | —                |
-| 武艺·巨剑等 | `WeaponProficiencyType.*`           | Greatsword / … / **MartialArts** / Throw | 旧「匕首」武艺 → **武术** |
-| 武艺·武术  | `WeaponProficiencyType.MartialArts` | `MartialArts`（或仍叫 `Dagger` 的旧节点）         | Dagger           |
-| 战斗·攻击  | `FightAttributeType.Offense`        | `ATK`                                    | —                |
-| 战斗·防御  | `FightAttributeType.Defense`        | `Defense`                                | —                |
-| 战斗·感知  | `FightAttributeType.Awareness`      | `Perception`                             | —                |
+| 武艺·巨剑等 | `WeaponProficiencyType.*` | Greatsword / … / Throw / **Dagger** / Wushu | 短刃曾并进剑，已独立为匕首 |
+| 武艺·匕首 | `WeaponProficiencyType.Dagger` | `Dagger` | 单持单手；双持 DualBlades |
+| 武艺·武术 | `WeaponProficiencyType.MartialArts` | `Wushu` | 空手或 Martial 类武器 |
+| 战斗·攻击 | `FightAttributeType.Offense` | `ATK` | — |
+| 战斗·防御 | `FightAttributeType.Defense` | `Defense` | — |
+| 战斗·感知 | `FightAttributeType.Awareness` | `Perception` | — |
 
 > **禁止**再把体质层叫作 Attack/Defense，以免与战斗属性冲突。
 
@@ -194,21 +195,21 @@ B：中等体质武艺、**高战斗属性**单手剑
 
 ## 7. 关键代码索引
 
-| 路径                                           | 作用                                |
-| -------------------------------------------- | --------------------------------- |
-| `Scripts/Combat/BodyAttributeType.cs`        | 体质枚举                              |
-| `Scripts/Combat/FightAttributeType.cs`       | 战斗属性枚举（Offense/Defense/Awareness） |
-| `Scripts/Combat/WeaponProficiencyType.cs`    | 武艺枚举                              |
-| `Scripts/Combat/CombatProficiencyProfile.cs` | 角色进度存档结构                          |
-| `Scripts/Combat/CombatProficiencyRuntime.cs` | 加 XP API                          |
-| `Scripts/Combat/CombatLoadoutResolver.cs`    | 双手/双持/副手解析                        |
-| `Scripts/Combat/CombatAnimBinding.cs`        | 装武 → Animator                     |
-| `Scripts/Combat/WeaponProficiencyMapper.cs`  | Category → 武艺                     |
-| `Scripts/UI/UIStatePanel.cs`                 | 状态面板（体质 + 战斗三属性 + 武艺）             |
-| `Scripts/UI/CharacterEntry.cs`               | 角色条目含 `combatProficiency`         |
-| `Docs/CombatMoveTemplates.md`                | **各武艺基础招式槽 + 动画填写表（AI 同模）**       |
-| `Config/CombatMoveSlots.csv`                 | **姿态 × 槽位 → 动画**（运行时）               |
-| `CombatMoveSlotConfigData` / `CombatMoveStance` | 槽位加载与按握法解析                       |
+| 路径                                              | 作用                                |
+| ----------------------------------------------- | --------------------------------- |
+| `Scripts/Combat/BodyAttributeType.cs`           | 体质枚举                              |
+| `Scripts/Combat/FightAttributeType.cs`          | 战斗属性枚举（Offense/Defense/Awareness） |
+| `Scripts/Combat/WeaponProficiencyType.cs`       | 武艺枚举                              |
+| `Scripts/Combat/CombatProficiencyProfile.cs`    | 角色进度存档结构                          |
+| `Scripts/Combat/CombatProficiencyRuntime.cs`    | 加 XP API                          |
+| `Scripts/Combat/CombatLoadoutResolver.cs`       | 双手/双持/副手解析                        |
+| `Scripts/Combat/CombatAnimBinding.cs`           | 装武 → Animator                     |
+| `Scripts/Combat/WeaponProficiencyMapper.cs`     | Category → 武艺                     |
+| `Scripts/UI/UIStatePanel.cs`                    | 状态面板（体质 + 战斗三属性 + 武艺）             |
+| `Scripts/UI/CharacterEntry.cs`                  | 角色条目含 `combatProficiency`         |
+| `Docs/CombatMoveTemplates.md`                   | **各武艺基础招式槽 + 动画填写表（AI 同模）**       |
+| `Config/CombatMoveSlots.csv`                    | **姿态 × 槽位 → 动画**（运行时）             |
+| `CombatMoveSlotConfigData` / `CombatMoveStance` | 槽位加载与按握法解析                        |
 
 **尚未实现：**  
 战斗 XP 结算钩子、负重系统、自然回血涨韧性、伪回合交战 AI、风格、武艺优缺点互动、空手武术 AI、投掷捡武 AI。

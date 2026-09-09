@@ -31,6 +31,21 @@ public static class MeleeSweepDefaults
                 localTip = new Vector3(0f, 0f, 0.75f);
                 radius = 0.06f;
                 break;
+            case WeaponCategory.Dagger:
+                localRoot = new Vector3(0f, 0f, 0.02f);
+                localTip = new Vector3(0f, 0f, 0.35f);
+                radius = 0.04f;
+                break;
+            case WeaponCategory.Martial:
+                localRoot = new Vector3(0f, 0f, 0f);
+                localTip = new Vector3(0f, 0f, 0.12f);
+                radius = 0.05f;
+                break;
+            case WeaponCategory.Misc:
+                localRoot = new Vector3(0f, 0f, 0.02f);
+                localTip = new Vector3(0f, 0f, 0.4f);
+                radius = 0.05f;
+                break;
             case WeaponCategory.GreatSword:
                 localRoot = new Vector3(0f, 0f, 0.08f);
                 localTip = new Vector3(0f, 0f, 1.15f);

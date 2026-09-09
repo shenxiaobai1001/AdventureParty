@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f496489e41cd464895bf77d42dbdecf, type: 3}
+  m_Name: mistage_axe2.001
+  m_EditorClassIdentifier: 
+  itemName: Mistage_Axe2.001
+  description: Mistage_Axe2.001
+  price: 0
+  weight: 4
+  itemType: 1
+  size:
+    width: 6
+    height: 2
+  icon: {fileID: 0}
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0}
+  normalIconColor: {r: 1, g: 1, b: 1, a: 1}
+  hiddenIconColor: {r: 0, g: 0, b: 0, a: 1}
+  stackable: 0
+  maxStack: 1
+  searchTime: 5
+  weaponItemId: 10009
+  pack: 7
+  category: 4
+  grade: 1
+  proficiencyType: 4
+  proficiencyOverride: 0
+  syntyPrefabPath: Assets/Synty/Daniel Mistage/Stylized Fantasy Armory/Prefabs/Weapons
+    and Shields/Axes/Axe2.001.prefab
+  syntySourcePrefab: {fileID: 3653727716527440463, guid: 9d778f76944f52a44a1cc0101857a560, type: 3}
+  worldPickupPrefab: {fileID: 4968611788336697521, guid: 8411f99140fb03749bedf9222ffa04d5, type: 3}
+  renderVertical: 0
+  iconFileName: mistage_axe2.001.png
+  attack: 0
+  defense: 0
+  armorPenetration: 0
+  cutChance: 0
+  bluntChance: 0
+  weaponLength: 1.036
+  specialAffixId: 
+  specialAffixName: 
+  specialAffixDescription: 
+  overrideMeleeSweep: 0
+  meleeSweepLocalRoot: {x: 0, y: 0, z: 0}
+  meleeSweepLocalTip: {x: 0, y: 0, z: 0.75}
+  meleeSweepRadius: 0.08
+  meleeEngageRangeOverride: 1.73
+  useOffHandGripIk: 1
+  overrideOffHandGrip: 0
+  offHandGripLocalPos: {x: 0, y: 0, z: 0.2}
+  offHandGripLocalEuler: {x: 0, y: 0, z: 0}

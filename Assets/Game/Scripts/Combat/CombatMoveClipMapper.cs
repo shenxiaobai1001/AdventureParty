@@ -54,7 +54,7 @@ public static class CombatMoveClipMapper
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     static readonly Regex BlockGetHit = new Regex(
-        @"Block(?:-.*)?-GetHit(\d+)",
+        @"Block(?:-.*)?-(?:GetHit|HitReact)(\d*)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     static readonly Regex BlockBreak = new Regex(
@@ -147,10 +147,15 @@ public static class CombatMoveClipMapper
         }
 
         var blockHit = BlockGetHit.Match(name);
-        if (blockHit.Success)
+        if (blockHit.Success
+            || (name.IndexOf("Block", StringComparison.OrdinalIgnoreCase) >= 0
+                && name.IndexOf("HitReact", StringComparison.OrdinalIgnoreCase) >= 0))
         {
             cmd.kind = CombatMovePlaybackKind.BlockHit;
-            cmd.action = ParseInt(blockHit.Groups[1].Value, RpgAnimParams.HitForward1);
+            if (blockHit.Success && !string.IsNullOrEmpty(blockHit.Groups[1].Value))
+                cmd.action = ParseInt(blockHit.Groups[1].Value, RpgAnimParams.HitForward1);
+            else
+                cmd.action = RpgAnimParams.HitForward1;
             return cmd;
         }
 

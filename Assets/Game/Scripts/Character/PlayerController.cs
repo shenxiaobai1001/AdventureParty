@@ -23,8 +23,8 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Casual run speed.")]
     public float runSpeed = 6f;
 
-    [Tooltip("Combat move speed (no walk/run toggle).")]
-    public float combatMoveSpeed = 5f;
+    [Tooltip("Combat move speed (armed walk).")]
+    public float combatMoveSpeed = 3.2f;
 
     public float stoppingDistance = 0.2f;
     public float rotationSpeed = 540f;
@@ -32,6 +32,12 @@ public class PlayerController : MonoBehaviour
     [Header("Animation")]
     [Tooltip("Local-space Z velocity scale while walking in casual mode.")]
     public float walkAnimSpeed = RpgAnimParams.WalkBlendSpeed;
+
+    [Tooltip("Armed locomotion blend (combat stance).")]
+    public float combatAnimSpeed = 1.1f;
+
+    [Tooltip("Multiplier on Warrior AnimationSpeed while walking in combat (1 = normal).")]
+    public float combatWalkAnimSpeedMultiplier = 2f;
 
     [Header("Ground")]
     public LayerMask groundLayers = ~0;
@@ -41,11 +47,17 @@ public class PlayerController : MonoBehaviour
     Animator _animator;
     PlayerStanceController _stance;
     PlayerActivityController _activity;
+    CombatMotor _combatMotor;
     Vector3 _destination;
     bool _hasDestination;
     bool _isSelected;
     Vector3 _currentPlanarVelocity;
     CasualLocomotionMode _casualLocomotion = CasualLocomotionMode.Walk;
+    bool _hasRpgVelocityParams;
+    bool _hasWarriorMovingParam;
+    bool _hasWarriorVelocityParams;
+    bool _hasWarriorAnimSpeedParam;
+    RuntimeAnimatorController _cachedAnimController;
 
     public bool IsSelected => _isSelected;
     public CasualLocomotionMode CasualLocomotion => _casualLocomotion;
@@ -77,6 +89,24 @@ public class PlayerController : MonoBehaviour
         Selected = null;
     }
 
+    /// <summary>Prefer Teammate / Player; never return NPC/Enemy clones.</summary>
+    public static PlayerController FindPreferredSelectable()
+    {
+        PlayerController fallback = null;
+        foreach (var p in Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None))
+        {
+            if (!p || !p.isActiveAndEnabled)
+                continue;
+            if (GameTags.IsHostileOrNpc(p.gameObject))
+                continue;
+            if (GameTags.IsTeammate(p.gameObject))
+                return p;
+            fallback ??= p;
+        }
+
+        return fallback;
+    }
+
     void Awake()
     {
         _characterController = GetComponent<CharacterController>();
@@ -103,8 +133,23 @@ public class PlayerController : MonoBehaviour
         if (!GetComponent<CombatHealth>())
             gameObject.AddComponent<CombatHealth>();
 
-        if (!GetComponent<CombatBrain>())
-            gameObject.AddComponent<CombatBrain>();
+        // Combat brain is for player-squad only; NPC clones must not auto-kite.
+        if (!GameTags.IsHostileOrNpc(gameObject))
+        {
+            if (!GetComponent<CombatBrain>())
+                gameObject.AddComponent<CombatBrain>();
+
+            if (!GetComponent<CombatEndurance>())
+                gameObject.AddComponent<CombatEndurance>();
+
+            if (!GetComponent<CombatEnduranceBar>())
+                gameObject.AddComponent<CombatEnduranceBar>();
+
+            if (!GetComponent<CombatMotor>())
+                gameObject.AddComponent<CombatMotor>();
+        }
+
+        _combatMotor = GetComponent<CombatMotor>();
     }
 
     void Start()
@@ -177,6 +222,13 @@ public class PlayerController : MonoBehaviour
         _currentPlanarVelocity = Vector3.zero;
     }
 
+    /// <summary>Used by combat AI to close distance while reusing walk/run locomotion anims.</summary>
+    public void SetDestination(Vector3 worldPoint)
+    {
+        _destination = worldPoint;
+        _hasDestination = true;
+    }
+
     public void SetCasualLocomotion(CasualLocomotionMode mode)
     {
         _casualLocomotion = mode;
@@ -197,8 +249,15 @@ public class PlayerController : MonoBehaviour
         if (_activity && _activity.IsResting)
             return true;
 
+        // Dodge/roll own the motion; kite still blocks click-move but drives walk anim via motor velocity.
+        if (_combatMotor && _combatMotor.IsBusy && !_combatMotor.DrivesLocomotion)
+            return true;
+
         return _stance && _stance.IsSwitching;
     }
+
+    bool IsInCombatStance =>
+        _stance && _stance.CurrentStance == PlayerStanceController.StanceMode.Combat;
 
     float CurrentMoveSpeed
     {
@@ -207,7 +266,7 @@ public class PlayerController : MonoBehaviour
             if (_activity && _activity.IsStealthing)
                 return _activity.GetCrouchWalkSpeed();
 
-            if (!_stance || _stance.CurrentStance == PlayerStanceController.StanceMode.Casual)
+            if (!IsInCombatStance)
                 return _casualLocomotion == CasualLocomotionMode.Run ? runSpeed : walkSpeed;
 
             return combatMoveSpeed;
@@ -217,6 +276,9 @@ public class PlayerController : MonoBehaviour
     void TrySetDestinationFromMouse()
     {
         if (_activity && _activity.IsResting)
+            return;
+
+        if (_combatMotor && _combatMotor.IsBusy)
             return;
 
         var cam = Camera.main;
@@ -243,6 +305,21 @@ public class PlayerController : MonoBehaviour
 
     void UpdateMovement()
     {
+        if (_combatMotor && _combatMotor.IsBusy && !_combatMotor.DrivesLocomotion)
+        {
+            _hasDestination = false;
+            _currentPlanarVelocity = Vector3.zero;
+            return;
+        }
+
+        // Kite motor owns planar motion this frame.
+        if (_combatMotor && _combatMotor.DrivesLocomotion)
+        {
+            _hasDestination = false;
+            _currentPlanarVelocity = _combatMotor.ActivePlanarVelocity;
+            return;
+        }
+
         if (IsMovementBlocked())
         {
             _currentPlanarVelocity = Vector3.zero;
@@ -268,14 +345,64 @@ public class PlayerController : MonoBehaviour
         var direction = toTarget.normalized;
         var moveSpeed = CurrentMoveSpeed;
 
-        var targetRotation = Quaternion.LookRotation(direction, Vector3.up);
-        transform.rotation = Quaternion.RotateTowards(
-            transform.rotation,
-            targetRotation,
-            rotationSpeed * Time.deltaTime);
+        // Combat + locked engage target: face the foe and strafe (Unlocks WalkLeft/Right/Back).
+        var faceTarget = CombatEngageService.CurrentTarget;
+        if (IsInCombatStance && faceTarget && faceTarget != transform)
+        {
+            var face = faceTarget.position - transform.position;
+            face.y = 0f;
+            if (face.sqrMagnitude > 0.001f)
+            {
+                var faceRot = Quaternion.LookRotation(face.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation,
+                    faceRot,
+                    rotationSpeed * Time.deltaTime);
+            }
+        }
+        else
+        {
+            var targetRotation = Quaternion.LookRotation(direction, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime);
+        }
 
         _currentPlanarVelocity = direction * moveSpeed;
         _characterController.SimpleMove(_currentPlanarVelocity);
+    }
+
+    void RefreshAnimParamCache()
+    {
+        if (!_animator)
+            return;
+
+        var controller = _animator.runtimeAnimatorController;
+        if (controller == _cachedAnimController)
+            return;
+
+        _cachedAnimController = controller;
+        _hasRpgVelocityParams = false;
+        _hasWarriorMovingParam = false;
+        _hasWarriorVelocityParams = false;
+        _hasWarriorAnimSpeedParam = false;
+        if (!controller)
+            return;
+
+        var parameters = _animator.parameters;
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            var hash = parameters[i].nameHash;
+            if (hash == RpgAnimParams.VelocityZ)
+                _hasRpgVelocityParams = true;
+            if (hash == WarriorAnimParams.Moving)
+                _hasWarriorMovingParam = true;
+            if (hash == WarriorAnimParams.VelocityZ)
+                _hasWarriorVelocityParams = true;
+            if (hash == WarriorAnimParams.AnimationSpeed)
+                _hasWarriorAnimSpeedParam = true;
+        }
     }
 
     void UpdateAnimatorLocomotion()
@@ -283,42 +410,83 @@ public class PlayerController : MonoBehaviour
         if (!_animator)
             return;
 
-        if (IsMovementBlocked())
+        RefreshAnimParamCache();
+
+        var motorHidesLoco = _combatMotor && _combatMotor.IsBusy && !_combatMotor.DrivesLocomotion;
+        if (motorHidesLoco || (_stance && _stance.IsSwitching) || (_activity && _activity.IsResting))
         {
-            _animator.SetFloat(RpgAnimParams.VelocityX, 0f);
-            _animator.SetFloat(RpgAnimParams.VelocityZ, 0f);
-            _animator.SetBool(RpgAnimParams.Moving, false);
-            _animator.SetBool(RpgAnimParams.Sprint, false);
+            if (_hasRpgVelocityParams)
+            {
+                _animator.SetFloat(RpgAnimParams.VelocityX, 0f);
+                _animator.SetFloat(RpgAnimParams.VelocityZ, 0f);
+                _animator.SetBool(RpgAnimParams.Moving, false);
+                _animator.SetBool(RpgAnimParams.Sprint, false);
+            }
+
+            if (_hasWarriorMovingParam || _hasWarriorVelocityParams)
+                WarriorAnimParams.ClearLocomotion(_animator);
+            if (_hasWarriorAnimSpeedParam)
+                _animator.SetFloat(WarriorAnimParams.AnimationSpeed, 1f);
             return;
         }
 
-        var speed = _currentPlanarVelocity.magnitude;
+        var planar = _currentPlanarVelocity;
+        if (_combatMotor && _combatMotor.DrivesLocomotion)
+            planar = _combatMotor.ActivePlanarVelocity;
+
+        var speed = planar.magnitude;
         var isMoving = speed > 0.05f;
-        var isCasual = !_stance || _stance.CurrentStance == PlayerStanceController.StanceMode.Casual;
+        var isCasual = !IsInCombatStance;
         var isStealthing = _activity && _activity.IsStealthing;
         var isCasualRun = isCasual && !isStealthing && _casualLocomotion == CasualLocomotionMode.Run;
         var blendSpeed = isCasual
             ? (isCasualRun ? RpgAnimParams.RunBlendSpeed : walkAnimSpeed)
-            : RpgAnimParams.RunBlendSpeed;
-        var moveSpeed = CurrentMoveSpeed;
+            : combatAnimSpeed;
+        var moveSpeed = Mathf.Max(CurrentMoveSpeed, 0.01f);
+        var hasEngageTarget = CombatEngageService.CurrentTarget
+                              && CombatEngageService.CurrentTarget != transform;
 
-        _animator.SetBool(RpgAnimParams.Crouch, isStealthing);
+        if (_hasRpgVelocityParams)
+            _animator.SetBool(RpgAnimParams.Crouch, isStealthing);
 
-        if (isMoving)
+        var local = isMoving
+            ? transform.InverseTransformDirection(planar) / moveSpeed
+            : Vector3.zero;
+
+        if (_hasRpgVelocityParams)
         {
-            var localVelocity = transform.InverseTransformDirection(_currentPlanarVelocity);
-            var normalized = localVelocity / Mathf.Max(moveSpeed, 0.01f);
-            _animator.SetFloat(RpgAnimParams.VelocityX, normalized.x * blendSpeed);
-            _animator.SetFloat(RpgAnimParams.VelocityZ, normalized.z * blendSpeed);
-        }
-        else
-        {
-            _animator.SetFloat(RpgAnimParams.VelocityX, 0f);
-            _animator.SetFloat(RpgAnimParams.VelocityZ, 0f);
+            _animator.SetFloat(RpgAnimParams.VelocityX, local.x * blendSpeed);
+            _animator.SetFloat(RpgAnimParams.VelocityZ, local.z * blendSpeed);
+            _animator.SetBool(RpgAnimParams.Moving, isMoving);
+            _animator.SetBool(RpgAnimParams.Sprint, isCasualRun);
         }
 
-        _animator.SetBool(RpgAnimParams.Moving, isMoving);
-        _animator.SetBool(RpgAnimParams.Sprint, isCasualRun);
+        // Warrior 8-dir walk: Moving + Velocity X/Z. Casual (sheathed) must still set Moving.
+        if (_hasWarriorMovingParam || _hasWarriorVelocityParams)
+        {
+            var targeting = !isCasual && (hasEngageTarget || isMoving);
+            var warriorBlend = isCasual
+                ? WarriorAnimParams.CasualWalkBlendSpeed
+                : WarriorAnimParams.WalkBlendSpeed;
+            // Prefer combatAnimSpeed when armed so Inspector tuning applies.
+            if (!isCasual)
+                warriorBlend = combatAnimSpeed;
+
+            WarriorAnimParams.SetLocomotion(
+                _animator,
+                local.x * warriorBlend,
+                local.z * warriorBlend,
+                isMoving,
+                targeting);
+
+            if (_hasWarriorAnimSpeedParam)
+            {
+                var animSpeed = (!isCasual && isMoving)
+                    ? Mathf.Max(0.1f, combatWalkAnimSpeedMultiplier)
+                    : 1f;
+                _animator.SetFloat(WarriorAnimParams.AnimationSpeed, animSpeed);
+            }
+        }
     }
 
     void StopLocomotion()
@@ -328,10 +496,19 @@ public class PlayerController : MonoBehaviour
         if (!_animator)
             return;
 
-        _animator.SetFloat(RpgAnimParams.VelocityX, 0f);
-        _animator.SetFloat(RpgAnimParams.VelocityZ, 0f);
-        _animator.SetBool(RpgAnimParams.Moving, false);
-        _animator.SetBool(RpgAnimParams.Sprint, false);
+        RefreshAnimParamCache();
+        if (_hasRpgVelocityParams)
+        {
+            _animator.SetFloat(RpgAnimParams.VelocityX, 0f);
+            _animator.SetFloat(RpgAnimParams.VelocityZ, 0f);
+            _animator.SetBool(RpgAnimParams.Moving, false);
+            _animator.SetBool(RpgAnimParams.Sprint, false);
+        }
+
+        if (_hasWarriorMovingParam || _hasWarriorVelocityParams)
+            WarriorAnimParams.ClearLocomotion(_animator);
+        if (_hasWarriorAnimSpeedParam)
+            _animator.SetFloat(WarriorAnimParams.AnimationSpeed, 1f);
     }
 
     bool IsRmbOnContextTarget()

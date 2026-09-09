@@ -133,7 +133,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 068eef4b83c7fa64c84c6bf02206352d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  itemData: {fileID: 11400000, guid: 568ff544da836bd41b195192df5603f4, type: 2}
+  itemData: {fileID: 11400000, guid: a1ea18ab46ab5fc46872e116e5b88bc3, type: 2}
 --- !u!65 &6573533573105025721
 BoxCollider:
   m_ObjectHideFlags: 0

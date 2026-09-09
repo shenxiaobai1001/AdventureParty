@@ -76,10 +76,14 @@ public static class WeaponClassifier
         if (name.Contains("Dagger", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Knife", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Thowing", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Knuckle", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Shiv", StringComparison.OrdinalIgnoreCase)
             || name.Contains("IcePick", StringComparison.OrdinalIgnoreCase)
             || name.Contains("CorkScrew", StringComparison.OrdinalIgnoreCase))
-            return WeaponCategory.Sword;
+            return WeaponCategory.Dagger;
+
+        if (name.Contains("Knuckle", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Fist", StringComparison.OrdinalIgnoreCase))
+            return WeaponCategory.Martial;
 
         if (name.Contains("Sword", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Rapier", StringComparison.OrdinalIgnoreCase))
@@ -137,6 +141,9 @@ public static class WeaponClassifier
             case WeaponCategory.Hammer:
             case WeaponCategory.Axe: return 4f;
             case WeaponCategory.Sword: return 3f;
+            case WeaponCategory.Dagger: return 1.5f;
+            case WeaponCategory.Martial: return 1f;
+            case WeaponCategory.Misc: return 2f;
             default: return 2f;
         }
     }
@@ -152,8 +159,23 @@ public static class WeaponClassifier
 
     public static string GetAssetStem(WeaponPack pack, string prefabName)
     {
-        var prefix = pack == WeaponPack.Kingdom ? "kingdom" : "hero";
+        var prefix = pack.ToString().ToLowerInvariant();
         return $"{prefix}_{prefabName.ToLowerInvariant()}";
+    }
+
+    public static WeaponPack DetectPackFromName(string folderOrPath)
+    {
+        var p = folderOrPath ?? string.Empty;
+        if (p.IndexOf("Kingdom", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.Kingdom;
+        if (p.IndexOf("Hero", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.Hero;
+        if (p.IndexOf("Dungeon", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.Dungeon;
+        if (p.IndexOf("DarkFantasy", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.DarkFantasy;
+        if (p.IndexOf("Goblin", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.Goblin;
+        if (p.IndexOf("Vikings", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.Vikings;
+        if (p.IndexOf("Generic", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.Generic;
+        if (p.IndexOf("Mistage", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.Mistage;
+        if (p.IndexOf("PurePoly", StringComparison.OrdinalIgnoreCase) >= 0) return WeaponPack.PurePoly;
+        return WeaponPack.Other;
     }
 
     /// <summary>Parse category with legacy CSV / folder names.</summary>
@@ -171,13 +193,17 @@ public static class WeaponClassifier
             case "Sword1H": category = WeaponCategory.Sword; return true;
             case "Hammer1H": category = WeaponCategory.Hammer; return true;
             case "Dagger1H":
-            case "Dagger": category = WeaponCategory.Sword; return true;
+            case "Dagger": category = WeaponCategory.Dagger; return true;
+            case "Wushu":
+            case "Martial": category = WeaponCategory.Martial; return true;
+            case "Misc1H":
+            case "Misc": category = WeaponCategory.Misc; return true;
+            case "ObsoleteDagger": category = WeaponCategory.Dagger; return true;
             case "Polearm2H": category = WeaponCategory.Spear; return true;
             case "GreatSword2H": category = WeaponCategory.GreatSword; return true;
             case "HeavyWeapon2H": category = WeaponCategory.GreatHammer; return true;
             case "FirearmRifle": category = WeaponCategory.LongGun; return true;
             case "FirearmPistol": category = WeaponCategory.ShortGun; return true;
-            case "Misc1H": category = WeaponCategory.Sword; return true;
             default: return false;
         }
     }
@@ -199,7 +225,9 @@ public static class WeaponClassifier
             case "Polearm": type = WeaponProficiencyType.Spear; return true;
             case "BowCrossbow": type = WeaponProficiencyType.Bow; return true;
             case "Firearm": type = WeaponProficiencyType.LongGun; return true;
-            case "Dagger": type = WeaponProficiencyType.Sword; return true;
+            case "Dagger": type = WeaponProficiencyType.Dagger; return true;
+            case "ObsoleteDagger": type = WeaponProficiencyType.Dagger; return true;
+            case "Wushu": type = WeaponProficiencyType.MartialArts; return true;
             default: return false;
         }
     }

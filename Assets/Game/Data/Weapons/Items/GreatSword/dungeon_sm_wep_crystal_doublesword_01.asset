@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f496489e41cd464895bf77d42dbdecf, type: 3}
+  m_Name: dungeon_sm_wep_crystal_doublesword_01
+  m_EditorClassIdentifier: 
+  itemName: Dungeon_SM_Wep_Crystal_DoubleSword_01
+  description: Dungeon_SM_Wep_Crystal_DoubleSword_01
+  price: 0
+  weight: 7
+  itemType: 1
+  size:
+    width: 10
+    height: 2
+  icon: {fileID: 0}
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0}
+  normalIconColor: {r: 1, g: 1, b: 1, a: 1}
+  hiddenIconColor: {r: 0, g: 0, b: 0, a: 1}
+  stackable: 0
+  maxStack: 1
+  searchTime: 5
+  weaponItemId: 10120
+  pack: 2
+  category: 1
+  grade: 4
+  proficiencyType: 1
+  proficiencyOverride: 0
+  syntyPrefabPath: Assets/Synty/PolygonDungeon/Prefabs/Weapons/SM_Wep_Crystal_DoubleSword_01.prefab
+  syntySourcePrefab: {fileID: 138024, guid: 6d137d44990918a48bfc447d3dda3796, type: 3}
+  worldPickupPrefab: {fileID: 4992498380386244354, guid: 6b4f8c64622302941801c5d94708298f, type: 3}
+  renderVertical: 0
+  iconFileName: dungeon_sm_wep_crystal_doublesword_01.png
+  attack: 0
+  defense: 0
+  armorPenetration: 0
+  cutChance: 0
+  bluntChance: 0
+  weaponLength: 1.721
+  specialAffixId: 
+  specialAffixName: 
+  specialAffixDescription: 
+  overrideMeleeSweep: 0
+  meleeSweepLocalRoot: {x: 0, y: 0, z: 0}
+  meleeSweepLocalTip: {x: 0, y: 0, z: 0.75}
+  meleeSweepRadius: 0.08
+  meleeEngageRangeOverride: 2.313
+  useOffHandGripIk: 1
+  overrideOffHandGrip: 0
+  offHandGripLocalPos: {x: 0, y: 0, z: 0.2}
+  offHandGripLocalEuler: {x: 0, y: 0, z: 0}

@@ -31,6 +31,7 @@ public class UIMainControlPanel : MonoBehaviour
     [SerializeField] GameObject statePanelPrefab;
 
     readonly List<CharacterEntry> roleList = new List<CharacterEntry>();
+    readonly List<GameObject> roleListItems = new List<GameObject>();
 
     KenshiCameraController cameraController;
     TextMeshProUGUI hpValueLabel;
@@ -45,7 +46,67 @@ public class UIMainControlPanel : MonoBehaviour
     bool partyResting;
     PlayerController.CasualLocomotionMode partyLocomotion = PlayerController.CasualLocomotionMode.Walk;
 
+    CombatHealth _inspectedHealth;
+    CombatHealth _subscribedSelectedHealth;
+    float _hpRefreshTimer;
+
+    static UIMainControlPanel _instance;
+
     public IReadOnlyList<CharacterEntry> RoleList => roleList;
+
+    public static UIMainControlPanel FindInstance()
+    {
+        if (_instance)
+            return _instance;
+        _instance = FindFirstObjectByType<UIMainControlPanel>(FindObjectsInactive.Include);
+        return _instance;
+    }
+
+    /// <summary>Show this combatant's live HP in the main State bars (NPC click / RMB).</summary>
+    public void InspectCombatant(GameObject go)
+    {
+        if (!go)
+            return;
+
+        var health = go.GetComponent<CombatHealth>()
+                     ?? go.GetComponentInParent<CombatHealth>();
+        if (!health)
+            CombatEngageService.EnsureCombatant(go);
+        health = go.GetComponent<CombatHealth>()
+                 ?? go.GetComponentInParent<CombatHealth>();
+        if (!health)
+            return;
+
+        UnsubscribeInspected();
+        _inspectedHealth = health;
+        _inspectedHealth.Damaged += OnInspectedDamaged;
+        RefreshStateBars();
+    }
+
+    public void ClearInspectedCombatant()
+    {
+        if (_inspectedHealth == null)
+            return;
+        UnsubscribeInspected();
+        RefreshStateBars();
+    }
+
+    void UnsubscribeInspected()
+    {
+        if (_inspectedHealth)
+            _inspectedHealth.Damaged -= OnInspectedDamaged;
+        _inspectedHealth = null;
+    }
+
+    void OnInspectedDamaged(CombatHealth _, float __, GameObject ___)
+        => RefreshStateBars();
+
+    void OnSelectedDamaged(CombatHealth _, float __, GameObject ___)
+    {
+        SyncSelectedEntryHpFromCombat();
+        RefreshStateBars();
+        RefreshRoleListHpOnly();
+    }
 
     public CharacterEntry GetSelectedCharacterEntry()
     {
@@ -67,13 +128,36 @@ public class UIMainControlPanel : MonoBehaviour
 
     void Awake()
     {
+        _instance = this;
         cameraController = FindFirstObjectByType<KenshiCameraController>();
         BindReferences();
         BindButtons();
         InitDefaultRoleList();
         ApplyPartyLocomotion();
         RefreshRoleList();
+        SyncSelectedEntryHpFromCombat();
+        ResubscribeSelectedHealth();
         RefreshStateBars();
+    }
+
+    void OnDestroy()
+    {
+        UnsubscribeInspected();
+        UnsubscribeSelectedHealth();
+        if (_instance == this)
+            _instance = null;
+    }
+
+    void Update()
+    {
+        _hpRefreshTimer += Time.deltaTime;
+        if (_hpRefreshTimer < 0.2f)
+            return;
+        _hpRefreshTimer = 0f;
+
+        SyncSelectedEntryHpFromCombat();
+        RefreshStateBars();
+        RefreshRoleListHpOnly();
     }
 
     void BindReferences()
@@ -363,9 +447,35 @@ public class UIMainControlPanel : MonoBehaviour
     void OnStateButtonClicked()
     {
         if (roleList.Count == 0)
-            return;
+        {
+            InitDefaultRoleList();
+            if (roleList.Count == 0)
+            {
+                Debug.LogWarning("[UIMainControlPanel] 状态面板：角色列表为空。");
+                return;
+            }
+        }
 
         selectedRoleIndex = Mathf.Clamp(selectedRoleIndex, 0, roleList.Count - 1);
+
+        // Prefer live hero combat profile when available.
+        var entry = roleList[selectedRoleIndex];
+        var hero = entry.heroObject
+                   ? entry.heroObject.GetComponent<HeroCombatProficiency>()
+                   : null;
+        if (!hero)
+            hero = FindFirstObjectByType<HeroCombatProficiency>();
+        if (hero)
+        {
+            var profile = hero.EnsureProfile();
+            if (hero.CharacterEntry != null)
+                entry = hero.CharacterEntry;
+            else
+            {
+                entry.combatProficiency = profile;
+                entry.EnsureCombatDefaults();
+            }
+        }
 
         var panel = ResolveStatePanel();
         if (!panel)
@@ -374,7 +484,7 @@ public class UIMainControlPanel : MonoBehaviour
             return;
         }
 
-        panel.Open(roleList[selectedRoleIndex]);
+        panel.Open(entry);
     }
 
     UIStatePanel ResolveStatePanel()
@@ -396,10 +506,21 @@ public class UIMainControlPanel : MonoBehaviour
         }
 
         if (!statePanelPrefab)
+        {
+#if UNITY_EDITOR
+            statePanelPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Game/Resources_moved/Prefabs/UI/UIStatePanel.prefab");
+#endif
+            if (!statePanelPrefab)
+                statePanelPrefab = Resources.Load<GameObject>("Prefabs/UI/UIStatePanel");
+        }
+
+        if (!statePanelPrefab)
             return null;
 
         var canvasTransform = GetComponentInParent<Canvas>()?.transform;
         var instance = Instantiate(statePanelPrefab, canvasTransform ? canvasTransform : transform.root);
+        instance.name = "UIStatePanel";
         statePanel = instance.GetComponent<UIStatePanel>();
         if (!statePanel)
             statePanel = instance.AddComponent<UIStatePanel>();
@@ -480,14 +601,23 @@ public class UIMainControlPanel : MonoBehaviour
             heroObject = heroObject
         };
         entry.EnsureCombatDefaults();
+        if (heroObject)
+        {
+            CombatEngageService.EnsureCombatant(heroObject);
+            SyncEntryHpFromCombat(entry);
+        }
+
         roleList.Add(entry);
     }
 
     GameObject FindSceneHero()
     {
-        var hero = FindFirstObjectByType<PlayerHeroEntity>();
-        if (hero)
+        foreach (var hero in FindObjectsByType<PlayerHeroEntity>(FindObjectsSortMode.None))
+        {
+            if (!hero || GameTags.IsHostileOrNpc(hero.gameObject))
+                continue;
             return hero.gameObject;
+        }
 
         return playerHeroPrefab;
     }
@@ -496,6 +626,8 @@ public class UIMainControlPanel : MonoBehaviour
     {
         if (!roleListContent || !roleItemTemplate)
             return;
+
+        roleListItems.Clear();
 
         for (var i = roleListContent.childCount - 1; i >= 0; i--)
         {
@@ -514,23 +646,49 @@ public class UIMainControlPanel : MonoBehaviour
         for (var i = 0; i < roleList.Count; i++)
         {
             var entry = roleList[i];
+            SyncEntryHpFromCombat(entry);
             var item = Instantiate(roleItemTemplate, roleListContent);
             item.SetActive(true);
             BindRoleItem(item, entry, i);
+            roleListItems.Add(item);
+        }
+    }
+
+    void RefreshRoleListHpOnly()
+    {
+        for (var i = 0; i < roleList.Count && i < roleListItems.Count; i++)
+        {
+            var entry = roleList[i];
+            SyncEntryHpFromCombat(entry);
+            var item = roleListItems[i];
+            if (!item)
+                continue;
+
+            var maxHp = GetEntryMaxHp(entry);
+            var hpText = FindNamedText(item.transform, RoleHpTextName);
+            SetStatText(hpText, entry.hp, maxHp);
+
+            var hitPoints = item.transform.Find("HitPoints");
+            if (hitPoints)
+            {
+                var hitPointsSlider = hitPoints.GetComponentInChildren<Slider>(true);
+                SetStatSlider(hitPointsSlider, entry.hp, maxHp);
+            }
         }
     }
 
     void BindRoleItem(GameObject item, CharacterEntry entry, int roleIndex)
     {
+        var maxHp = GetEntryMaxHp(entry);
         var hpText = FindNamedText(item.transform, RoleHpTextName);
-        SetStatText(hpText, entry.hp, MainUiConst.DefaultStatValue);
+        SetStatText(hpText, entry.hp, maxHp);
 
         var hitPoints = item.transform.Find("HitPoints");
         if (hitPoints)
         {
             DisableSampleScrollEffects(hitPoints);
             var hitPointsSlider = hitPoints.GetComponentInChildren<Slider>(true);
-            SetStatSlider(hitPointsSlider, entry.hp, MainUiConst.DefaultStatValue);
+            SetStatSlider(hitPointsSlider, entry.hp, maxHp);
         }
 
         var portrait = item.transform.Find("HUD_PortraitContents");
@@ -551,6 +709,9 @@ public class UIMainControlPanel : MonoBehaviour
             return;
 
         selectedRoleIndex = roleIndex;
+        ClearInspectedCombatant();
+        SyncSelectedEntryHpFromCombat();
+        ResubscribeSelectedHealth();
         RefreshStateBars();
 
         var entry = roleList[roleIndex];
@@ -562,22 +723,110 @@ public class UIMainControlPanel : MonoBehaviour
 
     void RefreshStateBars()
     {
+        if (_inspectedHealth)
+        {
+            ApplyHpToMainBars(_inspectedHealth.CurrentHp, _inspectedHealth.MaxHp);
+            // Keep other bars on selected teammate profile when inspecting NPC HP.
+            if (roleList.Count > 0)
+            {
+                selectedRoleIndex = Mathf.Clamp(selectedRoleIndex, 0, roleList.Count - 1);
+                var entry = roleList[selectedRoleIndex];
+                var maxValue = MainUiConst.DefaultStatValue;
+                SetStatSlider(armorSlider, entry.armorDurability, maxValue);
+                SetStatSlider(energySlider, entry.energy, maxValue);
+                SetStatSlider(hungerSlider, entry.hunger, maxValue);
+                SetStatText(armorValueLabel, entry.armorDurability, maxValue);
+                SetStatText(energyValueLabel, entry.energy, maxValue);
+                SetStatText(hungerValueLabel, entry.hunger, maxValue);
+            }
+
+            return;
+        }
+
+        if (roleList.Count == 0)
+            return;
+
+        selectedRoleIndex = Mathf.Clamp(selectedRoleIndex, 0, roleList.Count - 1);
+        var selected = roleList[selectedRoleIndex];
+        SyncEntryHpFromCombat(selected);
+        var maxHp = GetEntryMaxHp(selected);
+
+        SetStatSlider(hpSlider, selected.hp, maxHp);
+        SetStatSlider(armorSlider, selected.armorDurability, MainUiConst.DefaultStatValue);
+        SetStatSlider(energySlider, selected.energy, MainUiConst.DefaultStatValue);
+        SetStatSlider(hungerSlider, selected.hunger, MainUiConst.DefaultStatValue);
+
+        SetStatText(hpValueLabel, selected.hp, maxHp);
+        SetStatText(armorValueLabel, selected.armorDurability, MainUiConst.DefaultStatValue);
+        SetStatText(energyValueLabel, selected.energy, MainUiConst.DefaultStatValue);
+        SetStatText(hungerValueLabel, selected.hunger, MainUiConst.DefaultStatValue);
+    }
+
+    void ApplyHpToMainBars(float current, float max)
+    {
+        SetStatSlider(hpSlider, current, max);
+        SetStatText(hpValueLabel, current, max);
+    }
+
+    void SyncSelectedEntryHpFromCombat()
+    {
+        if (roleList.Count == 0)
+            return;
+        selectedRoleIndex = Mathf.Clamp(selectedRoleIndex, 0, roleList.Count - 1);
+        SyncEntryHpFromCombat(roleList[selectedRoleIndex]);
+    }
+
+    static void SyncEntryHpFromCombat(CharacterEntry entry)
+    {
+        if (entry == null || !entry.heroObject)
+            return;
+
+        var health = entry.heroObject.GetComponent<CombatHealth>();
+        if (!health)
+            return;
+
+        entry.hp = health.CurrentHp;
+    }
+
+    static float GetEntryMaxHp(CharacterEntry entry)
+    {
+        if (entry != null && entry.heroObject)
+        {
+            var health = entry.heroObject.GetComponent<CombatHealth>();
+            if (health && health.MaxHp > 0.1f)
+                return health.MaxHp;
+        }
+
+        return MainUiConst.DefaultStatValue;
+    }
+
+    void ResubscribeSelectedHealth()
+    {
+        UnsubscribeSelectedHealth();
         if (roleList.Count == 0)
             return;
 
         selectedRoleIndex = Mathf.Clamp(selectedRoleIndex, 0, roleList.Count - 1);
         var entry = roleList[selectedRoleIndex];
-        var maxValue = MainUiConst.DefaultStatValue;
+        if (!entry.heroObject)
+            return;
 
-        SetStatSlider(hpSlider, entry.hp, maxValue);
-        SetStatSlider(armorSlider, entry.armorDurability, maxValue);
-        SetStatSlider(energySlider, entry.energy, maxValue);
-        SetStatSlider(hungerSlider, entry.hunger, maxValue);
+        _subscribedSelectedHealth = entry.heroObject.GetComponent<CombatHealth>();
+        if (!_subscribedSelectedHealth)
+        {
+            CombatEngageService.EnsureCombatant(entry.heroObject);
+            _subscribedSelectedHealth = entry.heroObject.GetComponent<CombatHealth>();
+        }
 
-        SetStatText(hpValueLabel, entry.hp, maxValue);
-        SetStatText(armorValueLabel, entry.armorDurability, maxValue);
-        SetStatText(energyValueLabel, entry.energy, maxValue);
-        SetStatText(hungerValueLabel, entry.hunger, maxValue);
+        if (_subscribedSelectedHealth)
+            _subscribedSelectedHealth.Damaged += OnSelectedDamaged;
+    }
+
+    void UnsubscribeSelectedHealth()
+    {
+        if (_subscribedSelectedHealth)
+            _subscribedSelectedHealth.Damaged -= OnSelectedDamaged;
+        _subscribedSelectedHealth = null;
     }
 
     static void SetStatSlider(Slider slider, float current, float max)

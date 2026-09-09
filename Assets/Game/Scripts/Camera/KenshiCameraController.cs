@@ -94,7 +94,7 @@ public class KenshiCameraController : MonoBehaviour
         if (_followTarget)
             return;
 
-        var player = FindFirstObjectByType<PlayerController>();
+        var player = PlayerController.FindPreferredSelectable();
         if (player)
             SetFollowTarget(player.transform);
     }
@@ -188,10 +188,18 @@ public class KenshiCameraController : MonoBehaviour
         if (!Physics.Raycast(ray, out var hit, selectionRayDistance, selectionLayers, QueryTriggerInteraction.Ignore))
             return;
 
-        var hitGo = hit.collider.gameObject;
+        var health = hit.collider.GetComponentInParent<CombatHealth>();
+        var hitGo = health ? health.gameObject : hit.collider.gameObject;
         var player = hit.collider.GetComponentInParent<PlayerController>();
         if (player)
             hitGo = player.gameObject;
+
+        // LMB on NPC/Enemy: show their HP on the main panel (do not steal player selection).
+        if (GameTags.IsHostileOrNpc(hitGo))
+        {
+            UIMainControlPanel.FindInstance()?.InspectCombatant(hitGo);
+            return;
+        }
 
         // Prefer Teammate; keep legacy Player tag for old scenes.
         if (!GameTags.IsTeammate(hitGo) && !hitGo.CompareTag(playerTag))
@@ -200,6 +208,7 @@ public class KenshiCameraController : MonoBehaviour
         if (!player)
             return;
 
+        UIMainControlPanel.FindInstance()?.ClearInspectedCombatant();
         SetFollowTarget(player.transform);
     }
 

@@ -83,12 +83,6 @@ public class PlayerStanceController : MonoBehaviour
 
         _weaponVisual.RefreshWeaponDetection();
 
-        if (!_weaponVisual.HasDrawableWeapon)
-        {
-            LogDebug("Blocked: no drawable weapon equipped.");
-            return false;
-        }
-
         if (!_animator)
             LogDebug("Warning: Animator missing, switching instantly without animation.");
 
@@ -165,9 +159,20 @@ public class PlayerStanceController : MonoBehaviour
         _targetStance = StanceMode.Combat;
         IsSwitching = true;
         _player?.CancelMovement();
-        _weaponVisual.RequestAttachOnSwitch(HeroWeaponVisual.AttachTarget.Hand);
 
         var loadout = _weaponVisual.CurrentLoadout;
+
+        // Unarmed / martial arts: no sheath clip — swap to Karate controller and ready pose.
+        if (!loadout.HasDrawableWeapon)
+        {
+            if (_animator)
+                CombatAnimBinding.EnsureForLoadout(_animator, loadout, drawn: true);
+            CompleteSwitch();
+            return;
+        }
+
+        _weaponVisual.RequestAttachOnSwitch(HeroWeaponVisual.AttachTarget.Hand);
+
         if (_animator)
         {
             CombatAnimBinding.BeginUnsheathFromRelax(_animator, loadout);
@@ -185,9 +190,19 @@ public class PlayerStanceController : MonoBehaviour
         _targetStance = StanceMode.Casual;
         IsSwitching = true;
         _player?.CancelMovement();
-        _weaponVisual.RequestAttachOnSwitch(HeroWeaponVisual.AttachTarget.BackMount);
 
         var loadout = _weaponVisual.CurrentLoadout;
+
+        if (!loadout.HasDrawableWeapon)
+        {
+            if (_animator)
+                CombatAnimBinding.FinalizeRelax(_animator, loadout);
+            CompleteSwitch();
+            return;
+        }
+
+        _weaponVisual.RequestAttachOnSwitch(HeroWeaponVisual.AttachTarget.BackMount);
+
         if (_animator)
         {
             CombatAnimBinding.BeginSheathToRelax(_animator, loadout);

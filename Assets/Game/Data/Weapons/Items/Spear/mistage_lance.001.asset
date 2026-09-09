@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f496489e41cd464895bf77d42dbdecf, type: 3}
+  m_Name: mistage_lance.001
+  m_EditorClassIdentifier: 
+  itemName: Mistage_Lance.001
+  description: Mistage_Lance.001
+  price: 0
+  weight: 6
+  itemType: 1
+  size:
+    width: 10
+    height: 2
+  icon: {fileID: 0}
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0}
+  normalIconColor: {r: 1, g: 1, b: 1, a: 1}
+  hiddenIconColor: {r: 0, g: 0, b: 0, a: 1}
+  stackable: 0
+  maxStack: 1
+  searchTime: 5
+  weaponItemId: 10320
+  pack: 7
+  category: 7
+  grade: 2
+  proficiencyType: 7
+  proficiencyOverride: 0
+  syntyPrefabPath: Assets/Synty/Daniel Mistage/Stylized Fantasy Armory/Prefabs/Weapons
+    and Shields/Lance/Lance.001.prefab
+  syntySourcePrefab: {fileID: 8769781300972735513, guid: d581928fd52e7e048b4eb1584119ba66, type: 3}
+  worldPickupPrefab: {fileID: 3915380508112947769, guid: d98c7c3621081c74698182011f9f98c7, type: 3}
+  renderVertical: 0
+  iconFileName: mistage_lance.001.png
+  attack: 0
+  defense: 0
+  armorPenetration: 0
+  cutChance: 0
+  bluntChance: 0
+  weaponLength: 1.541
+  specialAffixId: 
+  specialAffixName: 
+  specialAffixDescription: 
+  overrideMeleeSweep: 0
+  meleeSweepLocalRoot: {x: 0, y: 0, z: 0}
+  meleeSweepLocalTip: {x: 0, y: 0, z: 0.75}
+  meleeSweepRadius: 0.08
+  meleeEngageRangeOverride: 2.159
+  useOffHandGripIk: 1
+  overrideOffHandGrip: 0
+  offHandGripLocalPos: {x: 0, y: 0, z: 0.2}
+  offHandGripLocalEuler: {x: 0, y: 0, z: 0}

@@ -9,6 +9,7 @@ public class CombatSimAttackSignal
 {
     public int signalId;
     public CombatSimOpponent source;
+    public Transform attackerRoot;
     public CombatSimStats attackerStats;
 
     [Tooltip("Seconds from receive until the hit resolves.")]
@@ -25,13 +26,53 @@ public class CombatSimAttackSignal
     public bool IsInReactWindow => Time.time < issuedAt + reactWindowSeconds && Time.time < resolvesAt;
     public float TimeUntilResolve => Mathf.Max(0f, resolvesAt - Time.time);
 
+    /// <summary>Hit contact arrived — resolve now instead of waiting out the telegraph.</summary>
+    public void ForceResolveNow()
+    {
+        resolvesAt = Time.time;
+    }
+
+    public GameObject AttackerGameObject
+    {
+        get
+        {
+            if (attackerRoot)
+                return attackerRoot.gameObject;
+            return source ? source.gameObject : null;
+        }
+    }
+
     public static CombatSimAttackSignal Create(CombatSimOpponent source, CombatSimStats stats, float telegraph, float reactWindow)
     {
         var now = Time.time;
         return new CombatSimAttackSignal
         {
-            signalId = unchecked(Environment.TickCount ^ source.GetInstanceID()),
+            signalId = unchecked(Environment.TickCount ^ (source ? source.GetInstanceID() : 0)),
             source = source,
+            attackerRoot = source ? source.transform : null,
+            attackerStats = stats,
+            telegraphSeconds = telegraph,
+            reactWindowSeconds = reactWindow,
+            rawDamage = stats.EstimateDamage(),
+            issuedAt = now,
+            resolvesAt = now + telegraph,
+        };
+    }
+
+    /// <summary>Player (or any fighter) → NPC defense telegraph.</summary>
+    public static CombatSimAttackSignal CreateFromAttacker(
+        Transform attacker,
+        CombatSimStats stats,
+        float telegraph,
+        float reactWindow)
+    {
+        var now = Time.time;
+        var id = attacker ? attacker.GetInstanceID() : 0;
+        return new CombatSimAttackSignal
+        {
+            signalId = unchecked(Environment.TickCount ^ id),
+            source = null,
+            attackerRoot = attacker,
             attackerStats = stats,
             telegraphSeconds = telegraph,
             reactWindowSeconds = reactWindow,

@@ -12,6 +12,12 @@ public static class WarriorAnimParams
     public static readonly int Weapons = Animator.StringToHash("Weapons");
     public static readonly int Blocking = Animator.StringToHash("Blocking");
     public static readonly int Moving = Animator.StringToHash("Moving");
+    public static readonly int Targeting = Animator.StringToHash("Targeting");
+    public static readonly int AnimationSpeed = Animator.StringToHash("AnimationSpeed");
+    /// <summary>Sideways speed (strafe). Same name as RPG pack.</summary>
+    public static readonly int VelocityX = Animator.StringToHash("Velocity X");
+    /// <summary>Forward / backward speed.</summary>
+    public static readonly int VelocityZ = Animator.StringToHash("Velocity Z");
 
     // Matches WarriorAnims.AnimatorTrigger
     public const int JumpTrigger = 1;
@@ -33,6 +39,11 @@ public static class WarriorAnimParams
     public const int DashBack = 3;
     public const int DashLeft = 4;
 
+    /// <summary>Walk blend scale while Moving (combat). Doubled for readable footwork.</summary>
+    public const float WalkBlendSpeed = 1.0f;
+    /// <summary>Sheathed / casual walk on Warrior controllers.</summary>
+    public const float CasualWalkBlendSpeed = 0.5f;
+
     public static void FireTrigger(Animator animator, int triggerNumber, int actionNumber = 0)
     {
         if (!animator)
@@ -53,6 +64,9 @@ public static class WarriorAnimParams
         animator.SetBool(Weapons, false);
         animator.SetBool(Blocking, false);
         animator.SetBool(Moving, false);
+        animator.SetBool(Targeting, false);
+        animator.SetFloat(VelocityX, 0f);
+        animator.SetFloat(VelocityZ, 0f);
     }
 
     public static void ApplyDrawn(Animator animator)
@@ -62,6 +76,30 @@ public static class WarriorAnimParams
 
         animator.SetBool(Weapons, true);
         animator.SetBool(Blocking, false);
+        animator.SetBool(Targeting, true);
+        if (HasParam(animator, AnimationSpeed))
+            animator.SetFloat(AnimationSpeed, 1f);
+    }
+
+    public static void SetLocomotion(Animator animator, float velocityX, float velocityZ, bool moving, bool targeting)
+    {
+        if (!animator)
+            return;
+
+        animator.SetBool(Moving, moving);
+        animator.SetBool(Targeting, targeting);
+        animator.SetFloat(VelocityX, velocityX);
+        animator.SetFloat(VelocityZ, velocityZ);
+    }
+
+    public static void ClearLocomotion(Animator animator)
+    {
+        if (!animator)
+            return;
+
+        animator.SetBool(Moving, false);
+        animator.SetFloat(VelocityX, 0f);
+        animator.SetFloat(VelocityZ, 0f);
     }
 
     /// <summary>Casual → combat: play WeaponUnsheath (Action=2).</summary>
@@ -71,6 +109,7 @@ public static class WarriorAnimParams
             return;
 
         animator.SetBool(Weapons, true);
+        animator.SetBool(Targeting, true);
         FireTrigger(animator, WeaponSwitchTrigger, 2);
     }
 
@@ -81,6 +120,7 @@ public static class WarriorAnimParams
             return;
 
         animator.SetBool(Weapons, false);
+        animator.SetBool(Targeting, false);
         FireTrigger(animator, WeaponSwitchTrigger, 1);
     }
 
@@ -99,5 +139,17 @@ public static class WarriorAnimParams
             return;
 
         animator.SetBool(Blocking, false);
+    }
+
+    static bool HasParam(Animator animator, int hash)
+    {
+        var parameters = animator.parameters;
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            if (parameters[i].nameHash == hash)
+                return true;
+        }
+
+        return false;
     }
 }

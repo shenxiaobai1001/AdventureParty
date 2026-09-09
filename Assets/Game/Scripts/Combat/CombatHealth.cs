@@ -8,7 +8,7 @@ public class CombatHealth : MonoBehaviour
     [SerializeField] float maxHp = 100f;
     [SerializeField] float currentHp = 100f;
     [SerializeField] bool destroyOnDeath;
-    [SerializeField] bool debugLog = true;
+    [SerializeField] bool debugLog = false;
 
     CombatMovePlayer _combat;
     PlayerController _player;
@@ -35,6 +35,12 @@ public class CombatHealth : MonoBehaviour
 
         if (!GetComponent<MartialArtsLimbHitboxes>())
             gameObject.AddComponent<MartialArtsLimbHitboxes>();
+
+        if (!GetComponent<CombatEndurance>())
+            gameObject.AddComponent<CombatEndurance>();
+
+        if (!GetComponent<CombatEnduranceBar>())
+            gameObject.AddComponent<CombatEnduranceBar>();
     }
 
     public void ResetHp(float? newMax = null)
@@ -45,7 +51,7 @@ public class CombatHealth : MonoBehaviour
         _dead = false;
     }
 
-    public void ApplyDamage(float amount, GameObject attacker, Vector3 hitPoint)
+    public void ApplyDamage(float amount, GameObject attacker, Vector3 hitPoint, bool playHitReact = true)
     {
         if (_dead || amount <= 0f)
             return;
@@ -55,7 +61,8 @@ public class CombatHealth : MonoBehaviour
             Debug.Log($"[CombatHealth] {name} took {amount:0.#} from {(attacker ? attacker.name : "?")} → HP {currentHp:0.#}/{maxHp:0.#}");
 
         Damaged?.Invoke(this, amount, attacker);
-        PlayHitReact(attacker);
+        if (playHitReact)
+            PlayHitReact(attacker);
 
         if (currentHp <= 0f)
             Die(attacker);

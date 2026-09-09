@@ -1,8 +1,6 @@
 /// <summary>
-/// Inventory weapon type. Same taxonomy as <see cref="WeaponProficiencyType"/>
-/// for equippable weapons (weapon = proficiency). MartialArts / Throwing are
-/// proficiency-only and are not inventory categories.
-/// Short blades (former daggers) use <see cref="Sword"/>.
+/// Inventory weapon type. Equippable lines share ids with <see cref="WeaponProficiencyType"/>
+/// where possible (0–13, plus Martial=14). Misc is inventory-only tooling/throwables.
 /// </summary>
 public enum WeaponCategory
 {
@@ -12,8 +10,7 @@ public enum WeaponCategory
     GreatHammer = 3,
     Axe = 4,
     GreatAxe = 5,
-    /// <summary>Reserved (legacy dagger). Do not use — short blades are Sword.</summary>
-    ObsoleteDagger = 6,
+    Dagger = 6,
     Spear = 7,
     Staff = 8,
     Shield = 9,
@@ -21,12 +18,24 @@ public enum WeaponCategory
     Crossbow = 11,
     LongGun = 12,
     ShortGun = 13,
+    /// <summary>Knuckles / fist weapons — proficiency MartialArts, dedicated hand sockets.</summary>
+    Martial = 14,
+    /// <summary>Tools / oddities (bombs, horns, etc.).</summary>
+    Misc = 16,
 }
 
 public enum WeaponPack
 {
-    Hero,
-    Kingdom,
+    Hero = 0,
+    Kingdom = 1,
+    Dungeon = 2,
+    DarkFantasy = 3,
+    Goblin = 4,
+    Vikings = 5,
+    Generic = 6,
+    Mistage = 7,
+    PurePoly = 8,
+    Other = 9,
 }
 
 /// <summary>

@@ -24,5 +24,10 @@ Assets/Synty.meta
 Assets/Newanimaton/
 Assets/Newanimaton.meta
 
+# Content 浏览目录：从 Synty 复制的整理用副本（体积大，且含商包网格）
+# 武器权威运行时数据在 Data/Weapons + WeaponItems.csv；整理流程见 Docs/WeaponPipeline.md
+Assets/Game/Content/
+Assets/Game/Content.meta
+
 # 编辑器个人设置
 UserSettings/

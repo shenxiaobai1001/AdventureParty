@@ -21,8 +21,27 @@ public static class CombatSimMenus
         if (!go.GetComponent<CombatHealth>())
             Undo.AddComponent<CombatHealth>(go);
 
+        sim.LoadDefaultFullCoverQueue();
+        sim.sessionMode = CombatSimOpponent.SessionMode.ScriptedQueue;
+
         EditorUtility.SetDirty(go);
-        Debug.Log($"[CombatSim] Added CombatSimOpponent to '{go.name}'. Set Strength in Inspector.");
+        Debug.Log($"[CombatSim] Added CombatSimOpponent + full-cover queue to '{go.name}'.");
+    }
+
+    [MenuItem("Game/Combat/Load Full-Cover Sim Queue On Selected")]
+    public static void LoadQueueOnSelected()
+    {
+        var go = Selection.activeGameObject;
+        var sim = go ? go.GetComponent<CombatSimOpponent>() : null;
+        if (!sim)
+        {
+            EditorUtility.DisplayDialog("Combat Sim", "选中带 CombatSimOpponent 的 NPC。", "OK");
+            return;
+        }
+
+        Undo.RecordObject(sim, "Load Full-Cover Sim Queue");
+        sim.LoadDefaultFullCoverQueue();
+        EditorUtility.SetDirty(sim);
     }
 }
 #endif

@@ -382,6 +382,9 @@ public static class CreatePlayerHeroSetup
         if (!instance.GetComponent<HeroWeaponVisual>())
             instance.AddComponent<HeroWeaponVisual>();
 
+        if (!instance.GetComponent<HeroTwoHandGripIK>())
+            instance.AddComponent<HeroTwoHandGripIK>();
+
         if (!instance.GetComponent<HeroCombatProficiency>())
             instance.AddComponent<HeroCombatProficiency>();
 
@@ -396,6 +399,15 @@ public static class CreatePlayerHeroSetup
 
         if (!instance.GetComponent<CombatBrain>())
             instance.AddComponent<CombatBrain>();
+
+        if (!instance.GetComponent<CombatEndurance>())
+            instance.AddComponent<CombatEndurance>();
+
+        if (!instance.GetComponent<CombatEnduranceBar>())
+            instance.AddComponent<CombatEnduranceBar>();
+
+        if (!instance.GetComponent<CombatMotor>())
+            instance.AddComponent<CombatMotor>();
 
         var cc = instance.GetComponent<CharacterController>();
         if (!cc)

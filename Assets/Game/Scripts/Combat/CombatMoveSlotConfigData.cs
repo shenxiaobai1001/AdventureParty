@@ -85,6 +85,13 @@ public class CombatMoveSlotConfigData : Singleton<CombatMoveSlotConfigData>
         var stance = CombatMoveStanceResolver.ResolvePrimaryStance(loadout);
         var dual = loadout != null && loadout.gripMode == CombatGripMode.DualWield;
 
+        // Prefer per-stance Block-HitReact (Knight@Block-HitReact etc.) over shared RPG dual.
+        if (slotId == "react.block_hit" && TryGetRaw(stance, slotId, out var stanceBlockHit))
+        {
+            resolved = stanceBlockHit;
+            return true;
+        }
+
         // Dual uses Dual block-hit / break variants when present.
         if (dual)
         {
@@ -325,6 +332,11 @@ public static class CombatMoveStanceResolver
     public static CombatMoveStance ResolvePrimaryStance(ResolvedCombatLoadout loadout)
     {
         if (loadout == null || loadout.gripMode == CombatGripMode.Unarmed || loadout.primaryHand == null)
+            return CombatMoveStance.MartialArts;
+
+        // Knuckles / fist weapons always use martial arts controller (draw/sheathe included).
+        if (WeaponProficiencyMapper.IsMartialWeapon(loadout.primaryHand.category)
+            || (loadout.offHand && WeaponProficiencyMapper.IsMartialWeapon(loadout.offHand.category)))
             return CombatMoveStance.MartialArts;
 
         switch (loadout.gripMode)

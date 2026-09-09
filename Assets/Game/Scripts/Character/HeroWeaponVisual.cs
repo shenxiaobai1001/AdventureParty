@@ -40,6 +40,12 @@ public class HeroWeaponVisual : MonoBehaviour
     [Tooltip("Dedicated left-hand bow mount under Hand_L (Socket_WeaponHand_Bow).")]
     public Transform bowHandSocket;
 
+    [Tooltip("Dedicated martial / knuckle mount under Hand_R (Socket_WeaponHand_Martial_R).")]
+    public Transform martialMainSocket;
+
+    [Tooltip("Dedicated martial / knuckle mount under Hand_L (Socket_WeaponHand_Martial_L).")]
+    public Transform martialOffSocket;
+
     [Header("Legacy (migrated on Awake)")]
     public LegacyWeaponSlot mainHand = new LegacyWeaponSlot { displayName = "Main Hand" };
     public LegacyWeaponSlot offHand = new LegacyWeaponSlot { displayName = "Off Hand" };
@@ -61,6 +67,14 @@ public class HeroWeaponVisual : MonoBehaviour
     [Tooltip("Initial local pose for Socket_WeaponHand_Bow under Hand_L.")]
     public Vector3 bowHandLocalPosition = new Vector3(-0.1f, -0.03f, 0.03f);
     public Vector3 bowHandLocalEuler = new Vector3(-0.07f, -88f, 85f);
+
+    [Tooltip("Initial local pose for Socket_WeaponHand_Martial_R under Hand_R.")]
+    public Vector3 martialMainLocalPosition = new Vector3(0f, 0.02f, 0.04f);
+    public Vector3 martialMainLocalEuler = Vector3.zero;
+
+    [Tooltip("Initial local pose for Socket_WeaponHand_Martial_L under Hand_L.")]
+    public Vector3 martialOffLocalPosition = new Vector3(0f, 0.02f, 0.04f);
+    public Vector3 martialOffLocalEuler = Vector3.zero;
 
     static readonly Vector3 DefaultShieldHandLocalPosition = new Vector3(0.05f, 0.01f, -0.07f);
     static readonly Vector3 DefaultShieldHandLocalEuler = new Vector3(-70.5f, -168f, -5f);
@@ -119,6 +133,77 @@ public class HeroWeaponVisual : MonoBehaviour
     {
         MigrateLegacySockets();
         EnsureSockets();
+        if (!GetComponent<HeroTwoHandGripIK>())
+            gameObject.AddComponent<HeroTwoHandGripIK>();
+    }
+
+    /// <summary>Currently drawn primary weapon GameObject, or null.</summary>
+    public GameObject GetDrawnPrimaryInstance()
+        => drawnPrimary?.instance;
+
+    /// <summary>
+    /// Ensures a left-hand grip target child on the weapon instance.
+    /// Pose is written only when the socket is first created (so you can tweak it in Play Mode).
+    /// </summary>
+    public static Transform EnsureOffHandGripSocket(GameObject weaponInstance, SyntyWeaponItemData weaponData)
+    {
+        if (!weaponInstance)
+            return null;
+
+        var existing = weaponInstance.transform.Find(HeroTwoHandGripIK.OffHandGripSocketName);
+        if (existing)
+            return existing;
+
+        var go = new GameObject(HeroTwoHandGripIK.OffHandGripSocketName);
+        var grip = go.transform;
+        grip.SetParent(weaponInstance.transform, false);
+        ApplyOffHandGripPose(grip, weaponData);
+        return grip;
+    }
+
+    public static void ApplyOffHandGripPose(Transform grip, SyntyWeaponItemData weaponData)
+    {
+        if (!grip)
+            return;
+
+        if (weaponData && weaponData.overrideOffHandGrip)
+        {
+            grip.localPosition = weaponData.offHandGripLocalPos;
+            grip.localEulerAngles = weaponData.offHandGripLocalEuler;
+            return;
+        }
+
+        var category = weaponData ? weaponData.category : WeaponCategory.GreatSword;
+        grip.localPosition = DefaultOffHandGripLocalPos(category);
+        grip.localEulerAngles = Vector3.zero;
+    }
+
+    public static Vector3 DefaultOffHandGripLocalPos(WeaponCategory category)
+    {
+        // Main hand is at weapon local origin; left hand sits further along the blade (+Z).
+        switch (category)
+        {
+            case WeaponCategory.GreatAxe:
+            case WeaponCategory.GreatHammer:
+                return new Vector3(0f, 0f, 0.22f);
+            case WeaponCategory.GreatSword:
+            default:
+                return new Vector3(0f, 0f, 0.2f);
+        }
+    }
+
+    /// <summary>Only greatsword / greataxe / greathammer pin the left hand to the grip.</summary>
+    public static bool SupportsOffHandGripIk(WeaponCategory category)
+    {
+        switch (category)
+        {
+            case WeaponCategory.GreatSword:
+            case WeaponCategory.GreatAxe:
+            case WeaponCategory.GreatHammer:
+                return true;
+            default:
+                return false;
+        }
     }
 
     void Start()
@@ -424,13 +509,25 @@ public class HeroWeaponVisual : MonoBehaviour
 
     void AttachToMainHand(MountedWeapon mount)
     {
-        if (mount?.instance == null || !mainHandSocket)
+        if (mount?.instance == null)
             return;
 
         var transform = mount.instance.transform;
-        transform.SetParent(mainHandSocket, false);
-        WeaponHandLayout.Apply(transform, mount.weaponData.category, isOffHand: false);
+        var category = mount.weaponData ? mount.weaponData.category : WeaponCategory.Sword;
+        var socket = mainHandSocket;
+        if (WeaponProficiencyMapper.IsMartialWeapon(category) && martialMainSocket)
+            socket = martialMainSocket;
+        if (!socket)
+            return;
+
+        transform.SetParent(socket, false);
+        WeaponHandLayout.Apply(transform, category, isOffHand: false);
         MeleeSweepSource.EnsureOnWeapon(mount.instance, mount.weaponData);
+
+        if (mount.weaponData
+            && SupportsOffHandGripIk(mount.weaponData.category)
+            && mount.weaponData.useOffHandGripIk)
+            EnsureOffHandGripSocket(mount.instance, mount.weaponData);
     }
 
     void AttachToOffHand(MountedWeapon mount)
@@ -444,6 +541,8 @@ public class HeroWeaponVisual : MonoBehaviour
             socket = shieldHandSocket ? shieldHandSocket : offHandSocket;
         else if (category == WeaponCategory.Bow)
             socket = bowHandSocket ? bowHandSocket : offHandSocket;
+        else if (WeaponProficiencyMapper.IsMartialWeapon(category))
+            socket = martialOffSocket ? martialOffSocket : offHandSocket;
         else
             socket = offHandSocket;
 
@@ -554,6 +653,12 @@ public class HeroWeaponVisual : MonoBehaviour
 
         if (!bowHandSocket)
             bowHandSocket = FindBone("Socket_WeaponHand_Bow");
+
+        if (!martialMainSocket)
+            martialMainSocket = FindBone("Socket_WeaponHand_Martial_R");
+
+        if (!martialOffSocket)
+            martialOffSocket = FindBone("Socket_WeaponHand_Martial_L");
     }
 
     void EnsureSockets()
@@ -578,6 +683,14 @@ public class HeroWeaponVisual : MonoBehaviour
         bowHandSocket = EnsureHandMountSocket(
             bowHandSocket, handLeft, "Socket_WeaponHand_Bow",
             bowHandLocalPosition, bowHandLocalEuler);
+
+        martialMainSocket = EnsureHandMountSocket(
+            martialMainSocket, handRight, "Socket_WeaponHand_Martial_R",
+            martialMainLocalPosition, martialMainLocalEuler);
+
+        martialOffSocket = EnsureHandMountSocket(
+            martialOffSocket, handLeft, "Socket_WeaponHand_Martial_L",
+            martialOffLocalPosition, martialOffLocalEuler);
 
         // Old scene instances may still serialize (0,0,0); migrate to playtested defaults.
         if (shieldHandLocalPosition == Vector3.zero && shieldHandLocalEuler == Vector3.zero)
@@ -604,6 +717,20 @@ public class HeroWeaponVisual : MonoBehaviour
             bowHandSocket.localPosition = bowHandLocalPosition;
             bowHandSocket.localEulerAngles = bowHandLocalEuler;
             bowHandSocket.localScale = Vector3.one;
+        }
+
+        if (martialMainSocket)
+        {
+            martialMainSocket.localPosition = martialMainLocalPosition;
+            martialMainSocket.localEulerAngles = martialMainLocalEuler;
+            martialMainSocket.localScale = Vector3.one;
+        }
+
+        if (martialOffSocket)
+        {
+            martialOffSocket.localPosition = martialOffLocalPosition;
+            martialOffSocket.localEulerAngles = martialOffLocalEuler;
+            martialOffSocket.localScale = Vector3.one;
         }
 
         if (!backMountSocket)

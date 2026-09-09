@@ -77,6 +77,7 @@ public struct CombatSimStats
 
     public float EstimateDamage()
     {
-        return 8f + strength * 0.9f + weaponLevel * 1.1f + offense * 0.35f;
+        var raw = 8f + strength * 0.9f + weaponLevel * 1.1f + offense * 0.35f;
+        return CombatWeaponDamage.ScaleRawDamage(raw, weaponType, weaponLevel);
     }
 }

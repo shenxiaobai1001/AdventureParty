@@ -12,24 +12,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8f496489e41cd464895bf77d42dbdecf, type: 3}
   m_Name: hero_sm_wep_shield_01
   m_EditorClassIdentifier: 
-  itemName: Hero Shield 01
-  description: Hero Shield 01
+  itemName: Hero_SM_Wep_Shield_01
+  description: Hero_SM_Wep_Shield_01
   price: 0
   weight: 5
   itemType: 1
   size:
     width: 4
     height: 4
-  icon: {fileID: 21300000, guid: 86328f26bcc11bc44a9e5a697700d47d, type: 3}
+  icon: {fileID: 0}
   backgroundColor: {r: 0, g: 0, b: 0, a: 0}
   normalIconColor: {r: 1, g: 1, b: 1, a: 1}
   hiddenIconColor: {r: 0, g: 0, b: 0, a: 1}
   stackable: 0
   maxStack: 1
   searchTime: 5
-  weaponItemId: 1008
+  weaponItemId: 10208
   pack: 0
   category: 9
+  grade: 2
   proficiencyType: 9
   proficiencyOverride: 0
   syntyPrefabPath: Assets/Synty/PolygonFantasyHeroCharacters/Prefabs/Weapons/SM_Wep_Shield_01.prefab
@@ -37,3 +38,21 @@ MonoBehaviour:
   worldPickupPrefab: {fileID: 4624602991567163743, guid: a2deb082cdfa5ea438efc805471b1f7c, type: 3}
   renderVertical: 1
   iconFileName: hero_sm_wep_shield_01.png
+  attack: 0
+  defense: 0
+  armorPenetration: 0
+  cutChance: 0
+  bluntChance: 0
+  weaponLength: 0.977
+  specialAffixId: 
+  specialAffixName: 
+  specialAffixDescription: 
+  overrideMeleeSweep: 0
+  meleeSweepLocalRoot: {x: 0, y: 0, z: 0}
+  meleeSweepLocalTip: {x: 0, y: 0, z: 0.75}
+  meleeSweepRadius: 0.08
+  meleeEngageRangeOverride: 1.681
+  useOffHandGripIk: 1
+  overrideOffHandGrip: 0
+  offHandGripLocalPos: {x: 0, y: 0, z: 0.2}
+  offHandGripLocalEuler: {x: 0, y: 0, z: 0}

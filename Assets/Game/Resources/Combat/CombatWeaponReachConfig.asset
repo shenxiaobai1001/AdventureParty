@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a99eccb534c2457489c354d9a7b3d7c3, type: 3}
+  m_Name: CombatWeaponReachConfig
+  m_EditorClassIdentifier: 
+  defaultMeleeCommit: 1.5
+  defaultDashBand: 3.5
+  defaultEngageStop: 1.3
+  defaultHitAssist: 2.05
+  stances:
+  - stance: 2
+    meleeCommit: 1.45
+    dashBand: 3.3
+    engageStop: 1.25
+    hitAssist: 2
+  - stance: 3
+    meleeCommit: 1.55
+    dashBand: 3.5
+    engageStop: 1.3499999
+    hitAssist: 2.1
+  - stance: 4
+    meleeCommit: 1.4
+    dashBand: 3.3
+    engageStop: 1.1999999
+    hitAssist: 1.95
+  - stance: 5
+    meleeCommit: 1.5
+    dashBand: 3.4
+    engageStop: 1.3
+    hitAssist: 2.05
+  - stance: 6
+    meleeCommit: 2.05
+    dashBand: 4.2
+    engageStop: 1.8499999
+    hitAssist: 2.6
+  - stance: 7
+    meleeCommit: 1.95
+    dashBand: 4
+    engageStop: 1.75
+    hitAssist: 2.5
+  - stance: 8
+    meleeCommit: 2.45
+    dashBand: 5
+    engageStop: 2.25
+    hitAssist: 3
+  - stance: 9
+    meleeCommit: 2.25
+    dashBand: 4.6
+    engageStop: 2.05
+    hitAssist: 2.8
+  - stance: 10
+    meleeCommit: 1.67
+    dashBand: 4
+    engageStop: 1.47
+    hitAssist: 2.22
+  - stance: 11
+    meleeCommit: 1.15
+    dashBand: 2.8
+    engageStop: 1
+    hitAssist: 1.7
+  - stance: 12
+    meleeCommit: 1.15
+    dashBand: 2.8
+    engageStop: 1
+    hitAssist: 1.7
+  - stance: 13
+    meleeCommit: 1.2
+    dashBand: 2.9
+    engageStop: 1
+    hitAssist: 1.75
+  - stance: 14
+    meleeCommit: 1.15
+    dashBand: 2.8
+    engageStop: 1
+    hitAssist: 1.7
+  - stance: 15
+    meleeCommit: 1.15
+    dashBand: 2.8
+    engageStop: 1
+    hitAssist: 1.7

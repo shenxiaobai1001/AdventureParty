@@ -26,7 +26,6 @@ public class MeleeAttackController : MonoBehaviour
     public float toughnessScale = 0.8f;
 
     [Header("Debug")]
-    public bool debugLog = true;
     public bool debugDraw = true;
 
     HeroWeaponVisual _weapons;
@@ -39,7 +38,6 @@ public class MeleeAttackController : MonoBehaviour
     float _windowEndsAt = -1f;
     int _strikeId;
     int _lastHitFrame = -1;
-    bool _loggedMissThisWindow;
 
     public bool IsWindowOpen => Time.time <= _windowEndsAt;
 
@@ -70,15 +68,11 @@ public class MeleeAttackController : MonoBehaviour
 
         _strikeId++;
         _hitThisWindow.Clear();
-        _loggedMissThisWindow = false;
         _windowEndsAt = Time.time + hitWindowDuration;
 
         CollectActiveSources(_sources);
         for (var i = 0; i < _sources.Count; i++)
             _sources[i]?.ResetPrevious();
-
-        if (debugLog)
-            Debug.Log($"[MeleeAttack] {name} Hit window #{_strikeId} ({_sources.Count} sources) for {hitWindowDuration:0.###}s");
 
         SweepActiveSources();
         TryHitLockedTarget();
@@ -181,18 +175,16 @@ public class MeleeAttackController : MonoBehaviour
             }
         }
 
-        if (best > lockedTargetReach)
-        {
-            if (debugLog && !_loggedMissThisWindow && Time.time > _windowEndsAt - 0.02f)
-            {
-                _loggedMissThisWindow = true;
-                Debug.Log($"[MeleeAttack] Miss locked target '{health.name}' (nearest={best:0.00}m reach={lockedTargetReach:0.00}m)");
-            }
-
+        if (best > EffectiveHitAssist())
             return;
-        }
 
         RegisterHit(health, chest);
+    }
+
+    float EffectiveHitAssist()
+    {
+        var reach = CombatWeaponReach.Evaluate(gameObject).hitAssist;
+        return reach > 0.5f ? reach : lockedTargetReach;
     }
 
     void TryRegisterColliderHit(Collider col, Vector3 approxPoint)
@@ -222,11 +214,24 @@ public class MeleeAttackController : MonoBehaviour
         if (!_hitThisWindow.Add(health))
             return;
 
-        var damage = ComputeDamage(health);
-        health.ApplyDamage(damage, gameObject, hitPoint);
+        var brain = health.GetComponent<CombatBrain>()
+                    ?? health.GetComponentInParent<CombatBrain>();
+        // Pending exchange: resolve on contact so block shudder / hit react is instant.
+        if (brain && brain.TryContactResolve(gameObject))
+            return;
 
-        if (debugLog)
-            Debug.Log($"[MeleeAttack] {name} hit {health.name} for {damage:0.#}");
+        if (brain && brain.ShouldIgnoreMeleeHitFrom(gameObject))
+            return;
+
+        var damage = ComputeDamage(health);
+        if (_proficiency && CombatDecisionMath.RollCrit(_proficiency, out var critChance))
+        {
+            damage *= 1.5f;
+            if (debugDraw)
+                Debug.Log($"[Melee] Crit x1.5 p={critChance:0%} → {damage:0.#}", this);
+        }
+
+        health.ApplyDamage(damage, gameObject, hitPoint);
     }
 
     static float FlatDistance(Vector3 a, Vector3 b)
@@ -255,24 +260,59 @@ public class MeleeAttackController : MonoBehaviour
         if (defProf)
             toughness = defProf.GetAttributeLevel(BodyAttributeType.Toughness);
 
-        var weaponLevel = 1f;
-        if (_weapons && _weapons.equippedRight
-            && !MeleeSweepDefaults.IsRangedOrNonMelee(_weapons.equippedRight.category))
+        ResolveAttackerWeapon(
+            _weapons, _proficiency,
+            out var weaponType, out var weaponLevel, out var weaponAttack, out var armorPen);
+
+        var raw = baseDamage + weaponAttack + strength * strengthScale + weaponLevel * proficiencyScale;
+        raw = CombatWeaponDamage.ScaleRawDamage(raw, weaponType, weaponLevel);
+
+        var defenderWeaponDefense = 0f;
+        var defWeapons = defender.GetComponent<HeroWeaponVisual>();
+        if (defWeapons)
         {
-            weaponLevel = _proficiency
-                ? _proficiency.GetWeaponLevel(_weapons.equippedRight.proficiencyType)
-                : 1f;
-        }
-        else if (_weapons && _weapons.equippedLeft
-                 && !MeleeSweepDefaults.IsRangedOrNonMelee(_weapons.equippedLeft.category))
-        {
-            weaponLevel = _proficiency
-                ? _proficiency.GetWeaponLevel(_weapons.equippedLeft.proficiencyType)
-                : 1f;
+            if (defWeapons.equippedRight)
+                defenderWeaponDefense += Mathf.Max(0f, defWeapons.equippedRight.defense);
+            if (defWeapons.equippedLeft)
+                defenderWeaponDefense += Mathf.Max(0f, defWeapons.equippedLeft.defense);
         }
 
-        var raw = baseDamage + strength * strengthScale + weaponLevel * proficiencyScale;
-        var mitigated = raw - toughness * toughnessScale;
+        var mitigation = toughness * toughnessScale + defenderWeaponDefense;
+        if (armorPen > 0.001f)
+            mitigation *= 1f - Mathf.Clamp01(armorPen);
+
+        var mitigated = raw - mitigation;
         return Mathf.Max(1f, mitigated);
+    }
+
+    static void ResolveAttackerWeapon(
+        HeroWeaponVisual weapons,
+        HeroCombatProficiency proficiency,
+        out WeaponProficiencyType weaponType,
+        out float weaponLevel,
+        out float weaponAttack,
+        out float armorPen)
+    {
+        weaponType = WeaponProficiencyType.MartialArts;
+        weaponLevel = proficiency ? proficiency.GetWeaponLevel(WeaponProficiencyType.MartialArts) : 1f;
+        weaponAttack = 0f;
+        armorPen = 0f;
+
+        SyntyWeaponItemData weapon = null;
+        if (weapons && weapons.equippedRight
+            && !MeleeSweepDefaults.IsRangedOrNonMelee(weapons.equippedRight.category))
+            weapon = weapons.equippedRight;
+        else if (weapons && weapons.equippedLeft
+                 && !MeleeSweepDefaults.IsRangedOrNonMelee(weapons.equippedLeft.category)
+                 && weapons.equippedLeft.category != WeaponCategory.Shield)
+            weapon = weapons.equippedLeft;
+
+        if (!weapon)
+            return;
+
+        weaponType = weapon.proficiencyType;
+        weaponLevel = proficiency ? proficiency.GetWeaponLevel(weaponType) : 1f;
+        weaponAttack = Mathf.Max(0f, weapon.attack);
+        armorPen = Mathf.Clamp01(weapon.armorPenetration);
     }
 }

@@ -119,8 +119,8 @@ public static class GenerateWeaponAssets
     [MenuItem("Game/Weapon/Generate All (CSV + Assets)")]
     public static void GenerateAll()
     {
-        GenerateItemsCsvFromSynty();
-        GenerateItemAssetsAndWorldPrefabs();
+        // Content/Weapons is the authoritative organized set.
+        GenerateWeaponAssetsFromContent.GenerateAll();
     }
 
     [MenuItem("Game/Weapon/4. Refresh ItemData From CSV")]
