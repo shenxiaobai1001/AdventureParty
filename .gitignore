@@ -25,7 +25,9 @@ Assets/Newanimaton/
 Assets/Newanimaton.meta
 
 # Content 浏览目录：从 Synty 复制的整理用副本（体积大，且含商包网格）
-# 武器权威运行时数据在 Data/Weapons + WeaponItems.csv；整理流程见 Docs/WeaponPipeline.md
+# 武器权威：Data/Weapons + WeaponItems.csv（Docs/WeaponPipeline.md）
+# 装备权威：EquipmentSets.csv + EquipmentItems.csv（Docs/EquipmentPipeline.md）
+# 道具尚无运行时表；Content 说明见 Docs/ItemAndContentCatalog.md
 Assets/Game/Content/
 Assets/Game/Content.meta
 

@@ -1,8 +1,8 @@
 # 武器内容管线（Weapon Pipeline）
 
 > **给 AI / 换机开发者：** 本文说明武器从「资源包整理 → 运行时数据」的完整链路。  
-> **最后更新：** 2026-09-09  
-> **配套：** `DevHandoff.md`（总进度）、`CombatSystemOverview.md`（战斗规则）、`Data/Weapons/README_CategoryFolders.md`（文件夹约定）
+> **最后更新：** 2027-01-01（文档重整理；武器数据仍以 2026-09 生成为准）  
+> **配套：** `README.md`、`DevHandoff.md`、`EquipmentPipeline.md`、`CombatSystemOverview.md`、`Data/Weapons/README_CategoryFolders.md`
 
 ---
 
@@ -99,7 +99,7 @@ Content 文件夹名 `Wushu` → 生成时映射为 `Martial`。
 
 | 优先级 | 任务 | 依赖 / 说明 |
 | --- | --- | --- |
-| **P0** | **装备 / 道具体系**（甲胄穿戴、背包道具、负重） | 与武器并行；总路线见 `DevHandoff.md`；**数值精调仍暂缓** |
+| **P0** | **穿戴装备 / 道具体系** | 装备见 `EquipmentPipeline.md`；道具见 `ItemAndContentCatalog.md`；**数值精调仍暂缓** |
 | **P0** | **武器属性面板 UI** | Kenshi 风格参考即可；字段用现有 SO；**不要**做偷窃/室内惩罚等截图里的 Kenshi 专属项 |
 | **P1** | **补全 Content 缺 `+等级` 的文件夹** 后重跑 Generate | 否则默认普通 |
 | **P1** | **阵营设计 → 倒推填** attack/defense/pen/cut/blunt/price/描述/词条 | 用户明确计划：装备统计完 → 阵营 → 再填武器数 |

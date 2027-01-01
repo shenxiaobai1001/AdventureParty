@@ -18,10 +18,11 @@
 | 负载 | CombatMoveStance | 控制器 |
 | --- | --- | --- |
 | 空手 | MartialArts | Warrior Karate |
-| 仅一把单手剑/锤/斧 | OneHandSingle | **RPG**（R1–R3 + SHARED_ARMED） |
+| 仅一把单手剑/锤/斧/**匕首** | OneHandSingle | **RPG**（R1–R3 + SHARED_ARMED） |
 | 单手 + 盾 | SwordShield | Warrior Knight |
-| 双开刃（两把剑，含短刃） | DualBlades | Warrior Ninja |
+| 双开刃（两把剑或两把匕首） | DualBlades | Warrior Ninja |
 | 其它双持（含斧/锤） | DualHeavy | Warrior Swordsman |
+| 武术武器（Martial / 指虎） | MartialArts | Warrior Karate |
 | 巨剑 / 巨锤巨斧 / 长枪 / 法杖 | GreatSword / HeavyWeapon2H / Spear / Staff | 对应 Warrior |
 | 弓 / 弩 | RangedBow / RangedCrossbow | Archer / Crossbow |
 | 火枪 / 投掷 | RangedRifle / Pistol / Throwing | **RPG** |
